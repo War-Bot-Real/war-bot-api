@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from supabase import Client
 from api.realtime import broadcast
 from api.game_logic.shared import findItem, quadify
-from api.models import Territory, Sea, Nation, Unit
+from api.models import Territory, Sea, Nation, Unit, Treaty
 
 EPOCH = datetime(1970, 1, 1, tzinfo=ZoneInfo("America/Toronto"))
 
@@ -144,6 +144,25 @@ class GameData:
     def createTreaty(self, treaty):
         res = self.supabase.table("treaties").insert(treaty).execute()
         return res.data[0]
+
+    def getAllTreaties(self):
+        res = self.supabase.table("treaties").select("*").execute()
+        return [Treaty(t) for t in res.data]
+
+    def getTreaty(self, name):
+        treaties = self.getAllTreaties()
+        matches = findItem(name, treaties, "name")
+        if not matches:
+            raise ValueError(f"Treaty '{name}' not found")
+        if len(matches) > 1:
+            raise ValueError(f"Multiple treaties match '{name}'")
+        return matches[0]
+
+    def updateTreaty(self, name, changes):
+        self.supabase.table("treaties").update(changes).eq("name", name).execute()
+
+    def deleteTreaty(self, name):
+        self.supabase.table("treaties").delete().eq("name", name).execute()
     
     # ---------- Interactions ----------
     def getInteraction(self, fromNation, toNation, interactionType):

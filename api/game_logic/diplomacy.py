@@ -88,7 +88,7 @@ def declareWar(gameData, nation, target):
 
     defenders = [target.name] + target.diplomacy["Allies"]
 
-    # treatyName = createWhitePeaceTreaty(gameData, nation, target)
+    treatyName = createWhitePeaceTreaty(gameData, nation, target)
     treatyName = "" #remove once testing done
     warDetails = {
         "aggressors": [nation.name],

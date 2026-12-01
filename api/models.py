@@ -78,3 +78,13 @@ class NavalBattleResponse:
         self.attWin = attWin
         self.destroyedShips = destroyedShips
         self.logs = navalLogs
+
+class Treaty:
+    def __init__(self, data):
+        self.name = data["name"]
+        self.author = data["author"]
+        self.draft = data["draft"]
+        self.truce = data["truce"]
+        self.reparations = data["reparations"]
+        self.borders = data["borders"]
+        self.ratifiers = data["ratifiers"]
