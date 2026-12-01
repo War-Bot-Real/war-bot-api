@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 from supabase import Client
 from api.realtime import broadcast
 from api.game_logic.shared import findItem, quadify
-from api.models import Territory, Sea, Nation, Unit, Treaty
+from api.models import Territory, Sea, Nation, Unit, Treaty, War
 
 EPOCH = datetime(1970, 1, 1, tzinfo=ZoneInfo("America/Toronto"))
 
@@ -199,16 +199,14 @@ class GameData:
     
     def getWars(self):
         res = self.supabase.table("interactions").select("*").eq("type", "war").execute()
-        return res.data
+        return [War(i) for i in res.data]
 
     def atWar(self, nation1, nation2):
         for war in self.getWars():
-            aggressors = war["details"]["aggressors"]
-            defenders = war["details"]["defenders"]
 
-            if nation1 in aggressors and nation2 in defenders:
+            if nation1 in war.aggressors and nation2 in war.defenders:
                 return True
-            if nation2 in aggressors and nation1 in defenders:
+            if nation2 in war.aggressors and nation1 in war.defenders:
                 return True
 
         return False

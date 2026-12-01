@@ -499,11 +499,11 @@ def currentWars():
     response = []
     for i in wars:
       war = {}
-      attacker = gameData.getNation(i["from"])
-      defender = gameData.getNation(i["to"])
+      attacker = gameData.getNation(i.aggressors[0])
+      defender = gameData.getNation(i.defenders[0])
       war["name"] = f"{attacker.demonym}-{defender.demonym} War"
-      war["aggressors"] = i["details"]["aggressors"]
-      war["defenders"] = i["details"]["defenders"]
+      war["aggressors"] = i.aggressors
+      war["defenders"] = i.defenders
       response.append(war)
     return response
       

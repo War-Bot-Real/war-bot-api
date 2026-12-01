@@ -88,3 +88,10 @@ class Treaty:
         self.reparations = data["reparations"]
         self.borders = data["borders"]
         self.ratifiers = data["ratifiers"]
+
+class War:
+   def __init__(self, data):
+      self.id = data['id']
+      self.aggressors = data['details']['aggressors']
+      self.defenders = data['details']['defenders']
+      self.treaties = data['details']['treaties']
