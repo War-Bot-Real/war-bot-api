@@ -1,7 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from api.database import gameData
-from api.auth import get_current_user
+from api.controllers.game import checkNation
+from api.game_logic.treaties import createTreatyDraft
 
 router = APIRouter(tags=["treaties"])
 
@@ -16,3 +18,17 @@ def get_treaty(name: str):
         return {"success": True, "result": gameData.getTreaty(name)}
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e))
+
+class TreatyDraftRequest(BaseModel):
+    name: str | None = None
+    war_id: str
+    partial: bool = False
+    baseline: str
+
+@router.post("/treaties/draft")
+def create_draft(data: TreatyDraftRequest, nation=Depends(checkNation)):
+    try:
+        result = createTreatyDraft(gameData, nation, data.name, data.war_id, data.partial, data.baseline)
+        return {"success": True, "result": result}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
