@@ -3,7 +3,7 @@ from pydantic import BaseModel
 
 from api.database import gameData
 from api.controllers.game import checkNation
-from api.game_logic.treaties import createTreatyDraft
+from api.game_logic.treaties import draftTreaty, updateTreaty
 
 router = APIRouter(tags=["treaties"])
 
@@ -28,7 +28,20 @@ class TreatyDraftRequest(BaseModel):
 @router.post("/treaties/draft")
 def create_draft(data: TreatyDraftRequest, nation=Depends(checkNation)):
     try:
-        result = createTreatyDraft(gameData, nation, data.name, data.war_id, data.partial, data.baseline)
+        result = draftTreaty(gameData, nation, data.name, data.war_id, data.partial, data.baseline)
+        return {"success": True, "result": result}
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+class TreatyUpdateRequest(BaseModel):
+    borders: dict[str, list[str]] | None = None
+    reparations: dict[str, int] | None = None
+    truce: int | None = None
+
+@router.patch("/treaties/{name}")
+def update_treaty(name: str, data: TreatyUpdateRequest, nation=Depends(checkNation)):
+    try:
+        result = updateTreaty(gameData, nation, name, data.model_dump(exclude_unset=True))
         return {"success": True, "result": result}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
