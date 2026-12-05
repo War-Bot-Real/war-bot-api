@@ -2,13 +2,46 @@ from copy import deepcopy
 
 from api.models import Treaty, War, Territory, Nation
 from api.repositories.gameData import GameData
-from api.game_logic.shared import findItem, romanize
+from api.game_logic.shared import findItem, romanize, findpop
 
 def proposedOwner(gameData: GameData, treaty: Treaty, territory: Territory) -> Nation:
     for nation, territories in treaty.borders.items():
         if territory.name in territories:
             return gameData.getNation(nation)
     return gameData.getNation(territory.nation)
+
+def getTreatyWar(gameData, treaty: Treaty) -> War:
+    wars = [w for w in gameData.getWars() if treaty.name in w.treaties]
+
+    if not wars:
+        raise ValueError("No war found for this treaty")
+    if len(wars) > 1:
+        raise ValueError("Treaty is associated with multiple wars")
+
+    return wars[0]
+
+def getTreatyParties(gameData, treaty: Treaty, war: War = None) -> list[str]:
+    if war is None:
+        war = getTreatyWar(gameData, treaty)
+
+    parties = set()
+
+    for nation, territories in treaty.borders.items():
+        parties.add(nation)
+        for territory in territories:
+            parties.add(gameData.getTerritory(territory).nation)
+
+    for payment in treaty.reparations:
+        sender, receiver = payment.split("->")
+        parties.add(sender)
+        parties.add(receiver)
+
+    if treaty.author in war.aggressors:
+        parties.add(war.defenders[0])
+    else:
+        parties.add(war.aggressors[0])
+
+    return list(parties)
 
 def draftTreaty(gameData: GameData, nation: Nation, name: str | None, warId: str, partial: bool, baseline: str):
     wars = [w for w in gameData.getWars() if str(w.id) == str(warId)]
@@ -221,3 +254,76 @@ def updateTreaty(gameData: GameData, nation: Nation, name: str, changes: dict):
         results["truce"] = updateTreatyTruce(gameData, treaty, changes["truce"])
 
     return results
+
+def decideRatification(gameData, niq: Nation, treaty: Treaty, parties=None, war=None) -> bool:
+    if niq.ruler != 0:
+        return niq.dead()
+
+    if parties is None:
+        parties = getTreatyParties(gameData, treaty)
+
+    if war is None:
+        war = getTreatyWar(gameData, treaty)
+
+    if niq.name in treaty.ratifiers:
+        return False
+
+    for name in parties:
+        party = gameData.getNation(name)
+        if party.ruler != 0 and name not in treaty.ratifiers:
+            return decideRatification(gameData, party, treaty, parties, war)
+
+    original = gameData.getTreaty(war.treaties[0])
+    originalBorders = set(original.borders[niq.name])
+
+    if gameData.getTerritory(niq.capital).nation == niq.name:
+        return originalBorders - set(treaty.borders[niq.name]) == set()
+
+    originalPopulation = sum(gameData.getTerritory(t).pop for t in originalBorders)
+
+    if originalPopulation > 0:
+        if findpop(gameData, niq) / originalPopulation < 0.1:
+            return True
+
+    treatyBorders = set(treaty.borders[niq.name])
+    currentBorders = {t.name for t in gameData.getNationTerr(niq.name)}
+
+    return currentBorders.issubset(treatyBorders)
+  
+def ratifyTreaty(gameData, nation: Nation, name: str):
+    treaty = gameData.getTreaty(name)
+
+    if treaty.draft:
+        raise ValueError("You cannot ratify this treaty yet as it is a draft")
+
+    war = getTreatyWar(gameData, treaty)
+    parties = getTreatyParties(gameData, treaty, war)
+
+    if nation.name not in parties:
+        raise ValueError("You are not a party to this treaty")
+
+    if nation.name in treaty.ratifiers:
+        raise ValueError("You have already ratified this treaty")
+
+    ratifiers = list(treaty.ratifiers)
+    ratifiers.append(nation.name)
+
+    autoRatified = []
+
+    for name in parties:
+        if decideRatification(gameData, gameData.getNation(name), treaty, parties, war):
+            if name not in ratifiers:
+                ratifiers.append(name)
+                autoRatified.append(name)
+
+    gameData.updateTreaty(treaty.name, {"ratifiers": ratifiers})
+
+    # TODO: Check for if all parties have signed, then trigger implementation
+    
+    return {
+        "treaty": treaty.name,
+        "ratifiers": ratifiers,
+        "parties": parties,
+        "auto_ratified": autoRatified,
+        "ratified": len(parties) == len(ratifiers)
+    }

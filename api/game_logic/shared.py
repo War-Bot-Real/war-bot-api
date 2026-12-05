@@ -1,4 +1,4 @@
-from api.models import Territory
+from api.models import Territory, Nation
 
 def formatList(l: list, conjunction: str = "and"):
   l = l.copy()
@@ -133,3 +133,6 @@ def romanize(number: int) -> str:
             number -= num[i]
 
     return result
+  
+def findpop(gameData, niq: Nation) -> int:
+    return sum(t.pop for t in gameData.getNationTerr(niq.name))
