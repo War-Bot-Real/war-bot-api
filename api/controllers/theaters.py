@@ -15,7 +15,7 @@ class TheaterTiles(BaseModel):
 def create(name: str, data: TheaterTiles, user=Depends(get_current_user)):
     nation = checkNation(user)
     try:
-        return {"success": True, "result": createTheater(gameData, nation, name, data.items)}
+        return {"success": True, "result": createTheater(gameData, nation, name, data.tiles)}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
@@ -36,7 +36,7 @@ def get_one(name: str, user=Depends(get_current_user)):
 def add_items(name: str, data: TheaterTiles, user=Depends(get_current_user)):
     nation = checkNation(user)
     try:
-        result = addtoTheater(gameData, nation, name, data.items)
+        result = addtoTheater(gameData, nation, name, data.tiles)
         return {"success": True, "result": result}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -45,7 +45,7 @@ def add_items(name: str, data: TheaterTiles, user=Depends(get_current_user)):
 def remove_items(name: str, data: TheaterTiles, user=Depends(get_current_user)):
     nation = checkNation(user)
     try:
-        result = removeFromTheater(gameData, nation, name, data.items)
+        result = removeFromTheater(gameData, nation, name, data.tiles)
         return {"success": True, "result": result}
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
