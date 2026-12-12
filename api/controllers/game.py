@@ -207,6 +207,15 @@ def getMapImage(map: str):
         return {"url": res}
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
+  
+@router.get("/map/{map}/seaimage")
+def getMapSeaImage(map: str):
+    try:
+        res = supabase.storage.from_("maps").create_signed_url(f"{map}/seas.png", expires_in=60)
+          
+        return {"url": res}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 @router.get("/map/{map}/data")
 def getMapData(map: str):
