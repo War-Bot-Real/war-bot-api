@@ -230,7 +230,10 @@ def make_territory(
         "bordering": list(bordering),
         "nation": nation,
         "population": 0,
-        "buildings": list(buildings),
+        "buildings": [
+            {"Name": building} if isinstance(building, str) else building
+            for building in buildings
+        ],
         "coast": list(coast),
         "integrated": integrated,
         "area": 0,

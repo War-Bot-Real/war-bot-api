@@ -35,6 +35,28 @@ def test_build_succeeds_on_owned_territory_whether_integrated_or_not(integrated)
     assert result["remaining"] == 1
 
 
+def test_build_persists_buildings_as_name_objects():
+    territory = make_territory("Paris", "France")
+    game_data, nation = build_build_game(territory=territory)
+
+    executeBuild(game_data, nation, territory, "Airport")
+
+    territory_updates = [
+        write for write in game_data.memory_supabase.writes
+        if write[0] == "territories"
+    ]
+    assert territory_updates[-1][-1] == {
+        "buildings": [{"Name": "Airport"}]
+    }
+
+
+def test_territory_keeps_buildings_in_object_form():
+    buildings = [{"Name": "Airstrip"}]
+    territory = make_territory("Paris", "France", buildings=buildings)
+
+    assert territory.buildings == buildings
+
+
 def test_build_cannot_happen_on_foreign_territory():
     territory = make_territory("Madrid", "Spain")
     game_data, nation = build_build_game(territory=territory)
@@ -65,6 +87,11 @@ def test_bulldoze_succeeds_on_owned_territory_whether_integrated_or_not(integrat
 
     assert result["building"] == "Airport"
     assert result["territory"] == "Paris"
+    territory_updates = [
+        write for write in game_data.memory_supabase.writes
+        if write[0] == "territories"
+    ]
+    assert territory_updates[-1][-1] == {"buildings": []}
 
 
 @pytest.mark.parametrize("owner", ["Spain", "Germany"])

@@ -43,16 +43,19 @@ def executeBuild(gameData, nation, territory, building: str):
         raise ValueError(f"You cannot build a {building} on territories with a devastation of 10+!")
 
     buildings = list(territory.buildings or [])
-    if building in buildings:
+    if any(existing["Name"] == building for existing in buildings):
         raise ValueError(f"You already have a {building} in {territory.name}.")
 
     if building == "Financial Center":
-        count = sum(1 for terr in gameData.getNationTerr(nation.name) if "Financial Center" in terr.buildings)
+        count = sum(
+            1 for terr in gameData.getNationTerr(nation.name)
+            if any(existing["Name"] == "Financial Center" for existing in terr.buildings)
+        )
         if count >= financialCenterLimit(gameData, nation):
             raise ValueError("You have reached your limit for building financial centers!")
 
     inventory[building] -= 1
-    buildings.append(building)
+    buildings.append({"Name": building})
 
     gameData.updateNation(nation.name, {"inventory": inventory})
     gameData.updateTerritory(territory.name, {"buildings": buildings})
@@ -68,7 +71,7 @@ def executeBulldoze(gameData, nation, territory, building: str):
         raise ValueError(f"You don't own {territory.name}!")
 
     buildings = list(territory.buildings or [])
-    matches = [b for b in buildings if building.lower() in b.lower()]
+    matches = [b for b in buildings if building.lower() in b["Name"].lower()]
 
     if not matches:
         raise ValueError(f"{building} is not a valid building, or does not exist in {territory.name}.")
@@ -84,7 +87,7 @@ def executeBulldoze(gameData, nation, territory, building: str):
     gameData.updateTerritory(territory.name, {"buildings": buildings})
     gameData.updateNation(nation.name, {"balance": nation.balance - cost})
 
-    return {"building": removed, "territory": territory.name, "cost": cost}
+    return {"building": removed["Name"], "territory": territory.name, "cost": cost}
 
 
 def executeBulldozeTrack(gameData, nation, terr1, terr2):
@@ -113,9 +116,9 @@ def calcRailPrice(terr1, terr2) -> float:
     if terr1.area <= 0 or terr2.area <= 0:
         raise ValueError("Territory area must be greater than zero")
     price = 75 * calcDistance(terr1, terr2) * terr1.terrain ** 0.5 * terr2.terrain ** 0.5 * (calcDensity(terr1) + calcDensity(terr2)) ** 0.1
-    if "Railway Station" not in terr1.buildings:
+    if not any(building["Name"] == "Railway Station" for building in terr1.buildings):
         price *= (len(terr1.rails or []) + 1) ** 0.3
-    if "Railway Station" not in terr2.buildings:
+    if not any(building["Name"] == "Railway Station" for building in terr2.buildings):
         price *= (len(terr2.rails or []) + 1) ** 0.3
     return round(price, 2)
 

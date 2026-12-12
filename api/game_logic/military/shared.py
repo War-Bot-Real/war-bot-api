@@ -97,7 +97,7 @@ def canTakeoff(gameData, plane: Unit):
       return True
     return False
   if isinstance(s, Territory):
-    if "Airport" in s.buildings or "Airstrip" in s.buildings:
+    if any(building["Name"] in ("Airport", "Airstrip") for building in s.buildings):
       return True
   return False #Shouldn't ever reach here
 

@@ -75,7 +75,7 @@ def executeMove(gameData: GameData, nation, units: list[Unit], target: str):
         fuelRequired = findFuelRequired(gameData, units, "movement")
 
     elif domain == "Air":
-        if "Airport" not in dest.buildings and "Airstrip" not in dest.buildings:
+        if not any(building["Name"] in ("Airport", "Airstrip") for building in dest.buildings):
             raise ValueError(f"{dest.name} does not have an Airport or Airstrip!")
         if not inRange(gameData, units[0], dest, False):
             raise ValueError(f"{units[0].name} is not within range to move to {dest.name}!")
@@ -196,9 +196,9 @@ def executeHaul(gameData, nation, unit, destination):
         raise ValueError(f"This unit cannot move yet. Its cooldown ends in {unit.tiredUntil - currentTime:.0f} seconds.")
 
     source = gameData.getTerritory(unit.location)
-    if "Railway Station" not in source.buildings:
+    if not any(building["Name"] == "Railway Station" for building in source.buildings):
         raise ValueError(f"{source.name} does not have a railway station!")
-    if "Railway Station" not in destination.buildings:
+    if not any(building["Name"] == "Railway Station" for building in destination.buildings):
         raise ValueError(f"{destination.name} does not have a railway station!")
 
     path = shortestPathFinder(gameData, source, destination, True, True, True)

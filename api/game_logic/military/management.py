@@ -47,7 +47,7 @@ def deployUnit(gameData, nation, territory: Territory, unit, quantity, unitData=
             raise ValueError(f"{territory.name} is landlocked. Naval units must be deployed on a coastal territory")
 
     if unitDomain == "Air":
-        if "Airport" not in territory.buildings:
+        if not any(building["Name"] == "Airport" for building in territory.buildings):
             raise ValueError(f'{territory.name} must have an airport for you to deploy an aircraft')
 
 

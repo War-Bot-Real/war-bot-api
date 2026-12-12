@@ -287,7 +287,7 @@ def attack(gameData: GameData, nation: Nation, target: Territory | Sea, units: l
         except ValueError:
             continue
 
-        if "Radar Station" in territory.buildings:
+        if any(building["Name"] == "Radar Station" for building in territory.buildings):
             intelligent.add(territory.nation)
 
     for unit in attDivs + defDivs:
@@ -767,7 +767,10 @@ def retreatAircraft(gameData, aircraft: list[Unit], unitData=None) -> dict:
         possible = set()
 
         for territory in gameData.getAllTerr():
-            if ("Airport" in territory.buildings or "Airstrip" in territory.buildings) and territory.nation in canEnter:
+            if any(
+                building["Name"] in ("Airport", "Airstrip")
+                for building in territory.buildings
+            ) and territory.nation in canEnter:
                 if inRange(gameData, unit, territory, False, unitData):
                     possible.add(territory)
 
@@ -984,7 +987,7 @@ def landBattle(gameData, tiq: Territory, niq: Nation, attDivs: list[Unit], defDi
 
     tiq.devastation += (attDivNum + defDivNum) * devastationRatio()
     dStren = sum(defStrenByNation.values())
-    if "Fortress" in tiq.buildings:
+    if any(building["Name"] == "Fortress" for building in tiq.buildings):
         dStren *= 2
 
     aStren = strength(gameData, attDivs, "att", unitData)

@@ -19,6 +19,7 @@ economicActivity = {
     "Radar Station": 1.00,
     "Fortress": 1.0,
     "Airstrip": 1.0,
+    "Statue": 1.0,
     "Railway Station": 1.02,
     "Oil Drill": 1.05,
     "Steel Factory": 1.05,
@@ -31,8 +32,7 @@ economicActivity = {
 def calcTerritoryRev(gameTime, territory: Territory, nation: Nation) -> float:
     r = territory.pop ** 0.8
     for b in territory.buildings:
-        if "Statue" not in b:
-            r *= economicActivity[b]
+      r *= economicActivity[b["Name"]]
     if territory.name == nation.capital:
         r *= economicActivity["Capital"]
     if territory.integrated > gameTime:
@@ -59,8 +59,8 @@ def calcAllNationRevs(gameData, territories=None) -> dict[str, float]:
 
         r = terr.pop ** 0.8
         for b in terr.buildings:
-            if "Statue" not in b:
-                r *= economicActivity[b]
+            if "Statue" not in b["Name"]:
+                r *= economicActivity[b["Name"]]
         if terr.name == nation.capital:
             r *= economicActivity["Capital"]
         if terr.integrated > gameTime:
@@ -90,7 +90,9 @@ def getResources(gameData, nation: Nation) -> dict:
     resources = {}
     for terr in gameData.getNationTerr(nation.name):
         for resource, amount in terr.resources.items():
-            if resource == "Oil" and "Oil Drill" not in terr.buildings:
+            if resource == "Oil" and not any(
+                building["Name"] == "Oil Drill" for building in terr.buildings
+            ):
                 continue
             resources[resource] = resources.get(resource, 0) + amount
     return {resource: round(amount, 2) for resource, amount in resources.items()}
@@ -104,7 +106,7 @@ def getResourceFlow(gameData, nation: Nation) -> dict:
         res[resource] *= ideBoost
 
     for terr in gameData.getNationTerr(nation.name):
-        if "Fuel Refinery" in terr.buildings:
+        if any(building["Name"] == "Fuel Refinery" for building in terr.buildings):
             if "Fuel" not in res:
                 res["Fuel"] = 0
             if "Oil" in res:
@@ -114,7 +116,7 @@ def getResourceFlow(gameData, nation: Nation) -> dict:
                 res["Coal"] -= 1
                 res["Fuel"] += fuelProduced["Coal"] * ideBoost
 
-        if "Steel Factory" in terr.buildings:
+        if any(building["Name"] == "Steel Factory" for building in terr.buildings):
             for resource in steelFactory:
                 amount = steelFactory[resource] * (ideBoost if steelFactory[resource] > 0 else 1)
                 res[resource] = res.get(resource, 0) + amount
