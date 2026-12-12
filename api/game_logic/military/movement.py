@@ -104,11 +104,19 @@ def executeMove(gameData: GameData, nation, units: list[Unit], target: str):
         fuelRequired = planeFuelReq(gameData, units, fuelTarget, False)
 
     else:  # Naval
-        owner = findCoastOccupant(gameData, dest) if isinstance(dest, Territory) else findOwner(gameData, dest)
-        if owner and owner.name != nation.name and owner.name not in nation.diplomacy["Trusted"]:
-            if isinstance(dest, Territory) and dest.nation == nation.name:
-                raise ValueError(f"{owner.demonym} forces are currently trespassing on your coast, and until they leave you cannot move to this territory.")
-            raise ValueError(f"You do not have permission to move to this {'territory' if isinstance(dest, Territory) else 'sea'}.")
+        if isinstance(dest, Territory):
+            owner = findCoastOccupant(gameData, dest)
+            if owner and owner.name != nation.name and owner.name not in nation.diplomacy["Trusted"]:
+                if dest.nation == nation.name:
+                    raise ValueError(f"{owner.demonym} forces are currently trespassing on your coast, and until they leave you cannot move to this territory.")
+                raise ValueError("You do not have permission to move to this territory.")
+        else:
+            surfaceOwner = findOwner(gameData, dest)
+            if surfaceOwner and (
+                gameData.atWar(nation.name, surfaceOwner.name)
+                or nation.name in surfaceOwner.diplomacy["Enemies"]
+            ):
+                raise ValueError(f"You cannot move to this sea because you are hostile to {surfaceOwner.demonym}.")
         if units[0].location not in getAllBorders(gameData, dest):
             raise ValueError(f"{units[0].location} does not border {dest.name}.")
         fuelRequired = findFuelRequired(gameData, units, "movement")

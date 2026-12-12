@@ -123,6 +123,12 @@ class InMemoryGameData(GameData):
                         "Each": 1,
                         "Fuel": {"Movement": 0, "Attack": 0},
                         "Cooldown": 10
+                        },
+                        "Submarine": {
+                            "Short Form": "SU",
+                            "Each": 1,
+                            "Fuel": {"Movement": 0, "Attack": 0},
+                            "Cooldown": 10
                     }
                 },
                 "Air": {
@@ -190,7 +196,7 @@ class InMemoryGameData(GameData):
         return 100
 
 
-def make_nation(name, trusted=(), inventory=None):
+def make_nation(name, trusted=(), enemies=(), inventory=None):
     return Nation({
         "name": name,
         "balance": 0,
@@ -204,7 +210,7 @@ def make_nation(name, trusted=(), inventory=None):
         "ideology": "",
         "color": "",
         "capital": "",
-        "diplomacy": {"Trusted": list(trusted), "Enemies": []},
+        "diplomacy": {"Trusted": list(trusted), "Enemies": list(enemies)},
         "ruler": None,
         "centralized": False,
         "last": {},
