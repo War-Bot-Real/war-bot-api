@@ -33,6 +33,9 @@ class GameData:
     def updateNation(self, nationName, changes):
         # changes is a dict of column names and their new values, e.g. {"balance": 1000, "last": {...}}
         return self.supabase.table("nations").update(changes).eq("name", nationName).execute()
+    
+    def deleteNation(self, name):
+      self.supabase.table("nations").delete().eq("name", name).execute()
 
     # ---------- Territories / Seas ----------
     

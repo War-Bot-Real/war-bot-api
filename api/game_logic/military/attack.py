@@ -1215,21 +1215,35 @@ def generateAnnexMessage(gameData, niq: Nation, defN: Nation, unitData=None):
     if not dead(gameData, defN, unitData):
         return annexAtSea(defN.name)
 
-    tryAnnex = annex(niq, defN)
-    if not tryAnnex["Success"]:
+    tryAnnex = annex(gameData, niq, defN)
+    if not tryAnnex.success:
         return annexFailed(defN.name)
 
-    seized = tryAnnex["Seized"]
-    moneyData = seized["Money"]
-    money = moneyData[niq.name]
+    seized = tryAnnex.seized
+    money = seized.money.get(niq.name, 0)
     moneymsg = f"You have seized ${formatNum(money)}!" if money > 0 else ""
-    msg = annexSuccess(defN.name, moneymsg, seized["Inventory"], seized["Ships"], tryAnnex["Stability"][niq.name])
 
-    for n, amount in moneyData.items():
+    # TODO: Format seized inventory and ships into display messages.
+    inventorymsg = ""
+    shipsmsg = ""
+
+    # TODO: Add ideology-based stability message.
+    stabilitymsg = ""
+
+    msg = annexSuccess(defN.name, moneymsg, inventorymsg, shipsmsg, stabilitymsg)
+
+    for n, amount in seized.money.items():
         nat = gameData.getNation(n)
-        if nat != "None" and amount != 0 and nat != niq:
-            #TODO: Investigate
-            gameData.createMessage(None, nat.name, "annex", annexAward(defN.name, formatNum(amount), tryAnnex["Stability"][n]))
+        if nat is not None and amount != 0 and nat != niq:
+            # TODO: Investigate whether additional nation-specific messages are needed.
+            gameData.createMessage(
+                None, nat.name, "annex",
+                annexAward(defN.name, formatNum(amount), "")
+            )
 
-    gameData.createMessage(None, None, "news", annexNews(defN.flag, defN.name, niq.flag, niq.demonym))
+    gameData.createMessage(
+        None, None, "news",
+        annexNews(defN.flag, defN.name, niq.flag, niq.demonym)
+    )
+
     return msg
