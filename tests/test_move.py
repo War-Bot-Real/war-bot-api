@@ -55,7 +55,7 @@ def test_ground_units_can_move_to_owned_territory_and_persist(
         units=[unit]
     )
 
-    result = movement.move(game_data, nation, [unit], "Lyon")
+    result = movement.executeMove(game_data, nation, [unit], "Lyon")
 
     assert result["success"] is True
     assert_unit_persisted(game_data, unit, "Lyon")
@@ -74,7 +74,7 @@ def test_ground_units_can_move_to_territory_owned_by_trusted_nation_and_persist(
         units=[unit]
     )
 
-    result = movement.move(game_data, nation, [unit], "Madrid")
+    result = movement.executeMove(game_data, nation, [unit], "Madrid")
 
     assert result["success"] is True
     assert_unit_persisted(game_data, unit, "Madrid")
@@ -96,7 +96,7 @@ def test_naval_units_can_move_to_coastal_territory_and_persist(
         units=[unit]
     )
 
-    result = movement.move(game_data, nation, [unit], "Brest")
+    result = movement.executeMove(game_data, nation, [unit], "Brest")
 
     assert result["success"] is True
     assert_unit_persisted(game_data, unit, "Brest")
@@ -119,7 +119,7 @@ def test_naval_units_cannot_move_to_landlocked_territory(
     )
 
     with pytest.raises(ValueError, match="does not border"):
-        movement.move(game_data, nation, [unit], "Lyon")
+        movement.executeMove(game_data, nation, [unit], "Lyon")
 
     assert game_data.memory_supabase.writes == []
 
@@ -137,7 +137,123 @@ def test_naval_units_can_move_to_sea_and_persist(deterministic_movement_costs):
         units=[unit]
     )
 
-    result = movement.move(game_data, nation, [unit], "English Channel")
+    result = movement.executeMove(game_data, nation, [unit], "English Channel")
+
+    assert result["success"] is True
+    assert_unit_persisted(game_data, unit, "English Channel")
+
+
+def test_naval_units_can_enter_sea_with_neutral_surface_ship(
+    deterministic_movement_costs
+):
+    nation = make_nation("France")
+    source_sea = make_sea("Bay of Biscay", bordering=["English Channel"])
+    destination_sea = make_sea(
+        "English Channel", bordering=["Bay of Biscay"]
+    )
+    unit = make_unit("DE-1", "Destroyer", "France", "Bay of Biscay")
+    neutral_ship = make_unit(
+        "DE-2", "Destroyer", "Spain", "English Channel"
+    )
+    game_data = InMemoryGameData(
+        seas=[source_sea, destination_sea],
+        nations=[nation, make_nation("Spain")],
+        units=[unit, neutral_ship]
+    )
+
+    result = movement.executeMove(game_data, nation, [unit], "English Channel")
+
+    assert result["success"] is True
+    assert_unit_persisted(game_data, unit, "English Channel")
+
+
+def test_naval_units_cannot_enter_sea_with_enemy_surface_ship(
+    deterministic_movement_costs
+):
+    nation = make_nation("France")
+    source_sea = make_sea("Bay of Biscay", bordering=["English Channel"])
+    destination_sea = make_sea(
+        "English Channel", bordering=["Bay of Biscay"]
+    )
+    unit = make_unit("DE-1", "Destroyer", "France", "Bay of Biscay")
+    enemy_ship = make_unit(
+        "DE-2", "Destroyer", "Spain", "English Channel"
+    )
+    game_data = InMemoryGameData(
+        seas=[source_sea, destination_sea],
+        nations=[nation, make_nation("Spain", enemies=["France"])],
+        units=[unit, enemy_ship]
+    )
+
+    with pytest.raises(ValueError, match="cannot move to this sea"):
+        movement.executeMove(game_data, nation, [unit], "English Channel")
+
+    assert game_data.memory_supabase.writes == []
+
+
+def test_naval_units_cannot_enter_sea_occupied_by_warring_surface_ship(
+    deterministic_movement_costs
+):
+    nation = make_nation("France")
+    source_sea = make_sea("Bay of Biscay", bordering=["English Channel"])
+    destination_sea = make_sea(
+        "English Channel", bordering=["Bay of Biscay"]
+    )
+    unit = make_unit("DE-1", "Destroyer", "France", "Bay of Biscay")
+    enemy_ship = make_unit(
+        "DE-2", "Destroyer", "Spain", "English Channel"
+    )
+    war = {
+        "id": 1,
+        "type": "war",
+        "details": {
+            "aggressors": ["France"],
+            "defenders": ["Spain"],
+            "treaties": []
+        }
+    }
+    game_data = InMemoryGameData(
+        seas=[source_sea, destination_sea],
+        nations=[nation, make_nation("Spain")],
+        units=[unit, enemy_ship],
+        wars=[war]
+    )
+
+    with pytest.raises(ValueError, match="cannot move to this sea"):
+        movement.executeMove(game_data, nation, [unit], "English Channel")
+
+    assert game_data.memory_supabase.writes == []
+
+
+def test_naval_units_can_enter_sea_with_submarine(
+    deterministic_movement_costs
+):
+    nation = make_nation("France")
+    source_sea = make_sea("Bay of Biscay", bordering=["English Channel"])
+    destination_sea = make_sea(
+        "English Channel", bordering=["Bay of Biscay"]
+    )
+    unit = make_unit("DE-1", "Destroyer", "France", "Bay of Biscay")
+    submarine = make_unit(
+        "SU-1", "Submarine", "Spain", "English Channel"
+    )
+    war = {
+        "id": 1,
+        "type": "war",
+        "details": {
+            "aggressors": ["France"],
+            "defenders": ["Spain"],
+            "treaties": []
+        }
+    }
+    game_data = InMemoryGameData(
+        seas=[source_sea, destination_sea],
+        nations=[nation, make_nation("Spain")],
+        units=[unit, submarine],
+        wars=[war]
+    )
+
+    result = movement.executeMove(game_data, nation, [unit], "English Channel")
 
     assert result["success"] is True
     assert_unit_persisted(game_data, unit, "English Channel")
@@ -161,7 +277,7 @@ def test_planes_cannot_move_to_neighbor_without_airport(
     )
 
     with pytest.raises(ValueError, match="does not have an Airport or Airstrip"):
-        movement.move(game_data, nation, [plane], "Lyon")
+        movement.executeMove(game_data, nation, [plane], "Lyon")
 
     assert game_data.memory_supabase.writes == []
 
@@ -184,7 +300,7 @@ def test_planes_cannot_move_to_owned_territory_out_of_range(
     )
 
     with pytest.raises(ValueError, match="not within range"):
-        movement.move(game_data, nation, [plane], "Marseille")
+        movement.executeMove(game_data, nation, [plane], "Marseille")
 
     assert game_data.memory_supabase.writes == []
 
@@ -206,7 +322,7 @@ def test_planes_can_move_in_range_to_territory_with_airport_and_persist(
         units=[plane]
     )
 
-    result = movement.move(game_data, nation, [plane], "Lyon")
+    result = movement.executeMove(game_data, nation, [plane], "Lyon")
 
     assert result["success"] is True
     assert_unit_persisted(game_data, plane, "Lyon")
@@ -226,6 +342,6 @@ def test_ground_units_cannot_move_to_non_neighboring_territory(
     )
 
     with pytest.raises(ValueError, match="does not border"):
-        movement.move(game_data, nation, [unit], "Marseille")
+        movement.executeMove(game_data, nation, [unit], "Marseille")
 
     assert game_data.memory_supabase.writes == []
