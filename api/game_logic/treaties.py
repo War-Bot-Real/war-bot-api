@@ -1,8 +1,11 @@
 from copy import deepcopy
+import random
+from itertools import combinations
 
 from api.models import Treaty, War, Territory, Nation
 from api.repositories.gameData import GameData
 from api.game_logic.shared import findItem, romanize, findpop
+from api.game_logic.military.shared import findCooldown, calcIntegrationTime
 
 def proposedOwner(gameData: GameData, treaty: Treaty, territory: Territory) -> Nation:
     for nation, territories in treaty.borders.items():
@@ -32,9 +35,8 @@ def getTreatyParties(gameData, treaty: Treaty, war: War = None) -> list[str]:
             parties.add(gameData.getTerritory(territory).nation)
 
     for payment in treaty.reparations:
-        sender, receiver = payment.split("->")
-        parties.add(sender)
-        parties.add(receiver)
+        parties.add(payment["from"])
+        parties.add(payment["to"])
 
     if treaty.author in war.aggressors:
         parties.add(war.defenders[0])
@@ -100,7 +102,7 @@ def draftTreaty(gameData: GameData, nation: Nation, name: str | None, warId: str
         "author": nation.name,
         "draft": True,
         "truce": 0,
-        "reparations": {},
+        "reparations": [],
         "borders": {},
         "ratifiers": []
     }
@@ -179,40 +181,41 @@ def updateTreatyBorders(gameData: GameData, treaty: Treaty, war: War, borders: d
 
     return results
 
-def updateTreatyReparations(gameData: GameData, treaty: Treaty, war: War, reparations: dict):
+def updateTreatyReparations(gameData: GameData, treaty: Treaty, war: War, reparations: list[dict]):
     participants = war.aggressors + war.defenders
     updated = []
     failed = []
 
-    for payment, amount in reparations.items():
+    for payment in reparations:
+        try:
+            fromNation = gameData.getNation(payment["from"])
+            toNation = gameData.getNation(payment["to"])
+            amount = payment["amount"]
+        except (KeyError, ValueError):
+            failed.append({"payment": payment, "reason": "Invalid payment or nation not found"})
+            continue
+
         if not isinstance(amount, int) or isinstance(amount, bool) or amount < 0:
             failed.append({"payment": payment, "reason": "Invalid amount"})
-            continue
-
-        parts = payment.split("->")
-        if len(parts) != 2:
-            failed.append({"payment": payment, "reason": "Invalid payment format"})
-            continue
-
-        try:
-            fromNation = gameData.getNation(parts[0].strip())
-            toNation = gameData.getNation(parts[1].strip())
-        except ValueError:
-            failed.append({"payment": payment, "reason": "Nation not found"})
             continue
 
         if fromNation.name not in participants or toNation.name not in participants:
             failed.append({"payment": payment, "reason": "Nation not involved in war"})
             continue
 
-        label = f"{fromNation.name}->{toNation.name}"
-        reverse = f"{toNation.name}->{fromNation.name}"
+        treaty.reparations = [existing for existing in treaty.reparations if not ({existing["from"], existing["to"]} == {fromNation.name, toNation.name})]
 
-        if reverse in treaty.reparations:
-            del treaty.reparations[reverse]
+        treaty.reparations.append({
+            "from": fromNation.name,
+            "to": toNation.name,
+            "amount": amount
+        })
 
-        treaty.reparations[label] = amount
-        updated.append({"payment": label, "amount": amount})
+        updated.append({
+            "from": fromNation.name,
+            "to": toNation.name,
+            "amount": amount
+        })
 
     if updated:
         gameData.updateTreaty(treaty.name, {"reparations": treaty.reparations})
@@ -318,7 +321,11 @@ def ratifyTreaty(gameData, nation: Nation, name: str):
 
     gameData.updateTreaty(treaty.name, {"ratifiers": ratifiers})
 
-    # TODO: Check for if all parties have signed, then trigger implementation
+    ratified = all(name in ratifiers for name in parties)
+
+    if ratified:
+        gameData.updateTreaty(treaty.name, {"draft": False})
+        implementTreaty(gameData, treaty, war)
     
     return {
         "treaty": treaty.name,
@@ -327,3 +334,190 @@ def ratifyTreaty(gameData, nation: Nation, name: str):
         "auto_ratified": autoRatified,
         "ratified": len(parties) == len(ratifiers)
     }
+
+def implementTreaty(gameData: GameData, treaty: Treaty, war: War = None):
+    if war is None:
+        war = getTreatyWar(gameData, treaty)
+
+    parties = getTreatyParties(gameData, treaty, war)
+    currentTime = gameData.gameTime()
+
+    results = {
+        name: {"Disbanded": [], "Moved": [], "Ungrouped": []}
+        for name in parties
+    }
+
+    # ---------- Transfer territories ----------
+    for recipientName, territoryNames in treaty.borders.items():
+        recipient = gameData.getNation(recipientName)
+
+        for territoryName in territoryNames:
+            territory = gameData.getTerritory(territoryName)
+            oldOwner = gameData.getNation(territory.nation)
+
+            if oldOwner.name != recipient.name and oldOwner.name not in recipient.canEnter():
+                for unit in gameData.getUnits():
+                    if unit.location != territory.name:
+                        continue
+
+                    if unit.tiredUntil < currentTime:
+                        destinations = [
+                            gameData.getTerritory(name)
+                            for name in territory.bordering
+                            if gameData.getTerritory(name).nation == oldOwner.name
+                        ]
+
+                        if destinations:
+                            destination = random.choice(destinations)
+                            tiredUntil = currentTime + findCooldown(gameData, unit.type, destination.terrain, oldOwner.stability)
+
+                            gameData.updateUnit(unit.name, {
+                                "location": destination.name,
+                                "tiredUntil": tiredUntil
+                            })
+
+                            results[oldOwner.name]["Moved"].append({
+                                "unit": unit.name,
+                                "territory": destination.name
+                            })
+                        else:
+                            gameData.deleteUnit(unit.name)
+                            results[oldOwner.name]["Disbanded"].append(unit.name)
+                    else:
+                        gameData.deleteUnit(unit.name)
+                        results[oldOwner.name]["Disbanded"].append(unit.name)
+
+            integrated = currentTime + calcIntegrationTime(recipient)
+
+            if oldOwner.name != recipient.name:
+                gameData.createMapChange(territory, oldOwner.name, recipient.name)
+
+            gameData.updateTerritory(territory.name, {
+                "nation": recipient.name,
+                "integrated": integrated
+            })
+
+    # ---------- Reparations ----------
+    debtPairs = {}
+
+    for debt in gameData.getInteractions("war-debt"):
+        pair = frozenset((debt["from"], debt["to"]))
+        debtPairs.setdefault(pair, []).append(debt)
+
+    for payment in treaty.reparations:
+        pair = frozenset((payment["from"], payment["to"]))
+        debtPairs.setdefault(pair, [])
+
+    for pair, debts in debtPairs.items():
+        if len(pair) != 2:
+            continue
+
+        a, b = tuple(pair)
+        net = 0
+
+        for debt in debts:
+            amount = debt["details"]["amount"]
+            net += amount if debt["from"] == a else -amount
+
+        for payment in treaty.reparations:
+            if frozenset((payment["from"], payment["to"])) != pair:
+                continue
+
+            amount = payment["amount"]
+            net += amount if payment["from"] == a else -amount
+
+        if net == 0:
+            for debt in debts:
+                gameData.deleteInteraction(debt["id"])
+            continue
+
+        fromNation, toNation = (a, b) if net > 0 else (b, a)
+        amount = abs(net)
+
+        if debts:
+            gameData.updateInteraction(debts[0]["id"], {
+                "from": fromNation,
+                "to": toNation,
+                "details": {"amount": amount}
+            })
+
+            for debt in debts[1:]:
+                gameData.deleteInteraction(debt["id"])
+        else:
+            gameData.createInteraction(
+                fromNation, toNation, "war-debt", {"amount": amount}
+            )
+
+    # ---------- Truces ----------
+    if treaty.truce > 0:
+        expiry = currentTime + treaty.truce
+
+        for a, b in combinations(parties, 2):
+            existing = [
+                interaction
+                for interaction in gameData.getInteractions("truce")
+                if {interaction["from"], interaction["to"]} == {a, b}
+            ]
+
+            if existing:
+                expiry = max(
+                    expiry,
+                    *(interaction["details"]["expires"] for interaction in existing)
+                )
+
+                first = existing[0]
+                gameData.updateInteraction(first["id"], {
+                    "details": {"expires": expiry}
+                })
+
+                for interaction in existing[1:]:
+                    gameData.deleteInteraction(interaction["id"])
+            else:
+                gameData.createInteraction(a, b, "truce", {"expires": expiry})
+
+    # ---------- Update war ----------
+    partial = (
+        treaty.author in war.aggressors[1:]
+        or treaty.author in war.defenders[1:]
+    )
+
+    if partial:
+        aggressors = [name for name in war.aggressors if name != treaty.author]
+        defenders = [name for name in war.defenders if name != treaty.author]
+
+        gameData.updateInteraction(war.id, {
+            "details": {
+                "aggressors": aggressors,
+                "defenders": defenders,
+                "treaties": war.treaties
+            }
+        })
+    else:
+        for treatyName in war.treaties:
+            gameData.deleteTreaty(treatyName)
+
+        gameData.deleteInteraction(war.id)
+
+    # ---------- Nation cleanup ----------
+    remainingWars = gameData.getWars()
+
+    for name in parties:
+        try:
+            nation = gameData.getNation(name)
+        except ValueError:
+            continue
+
+        involvedInWar = any(name in w.aggressors + w.defenders for w in remainingWars)
+
+        if nation.dead() and not involvedInWar:
+            gameData.deleteNation(name)
+            continue
+
+        if nation.ruler == 0:
+            territories = gameData.getNationTerr(name)
+
+            if territories and (nation.capital not in {t.name for t in territories}):
+                capital = max(territories, key=lambda t: t.pop)
+                gameData.updateNation(name, {"capital": capital.name})
+
+    return results

@@ -2,7 +2,7 @@ import random
 from api.models import Territory, Sea, Nation, Unit, NavalBattleResponse, LandBattleResponse
 from api.game_logic.military.management import getUnitData
 from api.game_logic.shared import formatTime, findquan, addToDict
-from api.game_logic.military.shared import getDomain, canTakeoff, inRange, findCoastOccupant, findFuelRequired, findOwner, getAllBorders, station, antiAirDef, getNavalPower, devastationRatio, convertIntToBattleId, findCooldown, cooldownMultiplier, getCapacity, getLoad, findWeight, dead, planeCooldown
+from api.game_logic.military.shared import getDomain, canTakeoff, inRange, findCoastOccupant, findFuelRequired, findOwner, getAllBorders, station, antiAirDef, getNavalPower, devastationRatio, convertIntToBattleId, findCooldown, cooldownMultiplier, getCapacity, getLoad, findWeight, dead, planeCooldown, calcIntegrationTime
 from api.game_logic.shared import formatList, formatNum, getSettings
 from api.game_logic.military.pathFinder import shortestPathFinder
 from api.game_logic.messages.military import formatRetreatMessage, formatIndividualCas, annexAtSea, annexAward, annexFailed, annexNews, annexSuccess, generateMessage
@@ -1060,8 +1060,7 @@ def landBattleAftermath(gameData: GameData, niq: Nation, tiq: Territory, battle:
         gameData.createMapChange(tiq.name, tiq.nation, niq.name)
         tiq.nation = niq.name
         currentTime = gameData.gameTime()
-        integrationMultiplier = cooldownMultiplier["Integration"]
-        newIntegrated = currentTime + (1600 / niq.stability if niq.stability > 0 else 1600) * integrationMultiplier
+        newIntegrated = currentTime + calcIntegrationTime(niq)
         if tiq.integrated < newIntegrated:
             tiq.integrated = newIntegrated
 

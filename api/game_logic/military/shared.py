@@ -1,5 +1,5 @@
 from api.game_logic.shared import calcDistance, pxToKm, quadify
-from api.models import Territory, Unit, Sea
+from api.models import Territory, Unit, Sea, Nation
 
 def getUnitData(gameData, unittype, unitData = None):
   if not unitData:
@@ -253,3 +253,7 @@ def dead(gameData, nation, unitData=None) -> bool:
         if u.nation == nation.name and getDomain(gameData, u.type, unitData) != "Naval":
             return False
     return True
+
+def calcIntegrationTime(niq: Nation):
+    integrationMultiplier = cooldownMultiplier["Integration"]
+    return (1600 / niq.stability if niq.stability > 0 else 1600) * integrationMultiplier
