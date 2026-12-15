@@ -1,8 +1,19 @@
-truceTimes = {
-  "Broken Alliance": 21600,
-  "Broken NAP": 21600,
-  "White Peace": 7200,
-  "Broken Trusted": 36000
+from api.models import Nation
+from api.database import GameData
+from api.game_logic.messages.diplomacy import allianceNews, napNews, allianceAccept, allianceRequest, napAccept, napRequest
+
+wpDefaultTruce = 7200
+
+class DiplomacyType:
+  def __init__(self, diplomacyKey: str, singular: str, brokenPenalty: int):
+    self.diplomacyKey = diplomacyKey
+    self.singular = singular
+    self.brokenPenalty = brokenPenalty
+
+diplomacyTypes = {
+  "ally": DiplomacyType("Allies", "an alliance", 21600),
+  "nap": DiplomacyType("Non-Aggression Pacts", "a non-aggression pact", 21600),
+  "trusted": DiplomacyType("Trusted", "trusted", 36000)
 }
 
 def allyNation(gameData, nation, otherNation):
@@ -10,56 +21,71 @@ def allyNation(gameData, nation, otherNation):
         raise ValueError("You can't ally with yourself")
 
     if otherNation.name in nation.diplomacy["Allies"]:
-        raise ValueError(f'You are already allied with {otherNation.name}')
+        raise ValueError(f"You are already allied with {otherNation.name}")
 
-    existingRequest = gameData.getInteraction(nation.name, otherNation.name, "ally")
+    accepted = requestDiplomaticAgreement(gameData, nation, otherNation, "ally")
 
-    if existingRequest is not None:
-        raise ValueError(f'You have already requested an alliance with {otherNation.name}')
-
-    incomingRequest = gameData.getInteraction(otherNation.name, nation.name, "ally")
-
-    if incomingRequest is not None:
-        gameData.deleteInteraction(incomingRequest["id"])
-
-        nationDiplomacy = nation.diplomacy.copy()
-        nationDiplomacy["Allies"].append(otherNation.name)
-
-        gameData.updateNation(
-            nation.name,
-            {
-                "diplomacy": nationDiplomacy
-            }
-        )
-
-        otherDiplomacy = otherNation.diplomacy.copy()
-        otherDiplomacy["Allies"].append(nation.name)
-
-        gameData.updateNation(
-            otherNation.name,
-            {
-                "diplomacy": otherDiplomacy
-            }
-        )
-
-        msg = f'{nation.name} has accepted your offer of an alliance. Good luck to you both, and may this alliance last.'
-        gameData.createMessage(None, otherNation.name, "ally", msg)
-
-        return {
-            "accepted": True,
-            "nation": otherNation.name
-        }
-
-    gameData.createInteraction(nation.name, otherNation.name, "ally")
-
-    msg = f'{nation.name} has requested an alliance with you. If you accept, you will be called into all defensive wars {nation.name} takes part in.'
-    gameData.createMessage(None, otherNation.name, "ally", msg)
+    if accepted:
+        gameData.createMessage(None, otherNation.name, "ally", allianceAccept(nation))
+        gameData.createMessage(None, None, "news", allianceNews(nation, otherNation))
+    else:
+        gameData.createMessage(None, otherNation.name, "ally", allianceRequest(nation))
 
     return {
-        "accepted": False,
+        "accepted": accepted,
         "nation": otherNation.name
     }
-    
+
+def napNation(gameData, nation, otherNation):
+    if nation.name == otherNation.name:
+        raise ValueError("You can't establish a NAP with yourself")
+
+    if gameData.atWar(nation.name, otherNation.name):
+        raise ValueError(f"You are currently at war with {otherNation.name}")
+
+    if otherNation.name in nation.diplomacy["Non-Aggression Pacts"]:
+        raise ValueError(f"You already have a non-aggression pact with {otherNation.name}")
+
+    accepted = requestDiplomaticAgreement(gameData, nation, otherNation, "nap", "Non-Aggression Pacts")
+
+    if accepted:
+        gameData.createMessage(None, otherNation.name, "nap", napAccept(nation))
+        gameData.createMessage(None, None, "news", napNews(nation, otherNation))
+    else:
+        gameData.createMessage(None, otherNation.name, "nap", napRequest(nation))
+
+    return {
+        "accepted": accepted,
+        "nation": otherNation.name
+    }
+
+def requestDiplomaticAgreement(gameData: GameData, nation: Nation, otherNation: Nation, interactionType: str):
+    diplomacyType = diplomacyTypes[interactionType]
+    existing = gameData.getInteraction(nation.name, otherNation.name, interactionType)
+
+    if existing is not None:
+        raise ValueError(f"You have already requested {diplomacyType.singular} with {otherNation.name}")
+
+    incoming = gameData.getInteraction(otherNation.name, nation.name, interactionType)
+
+    if incoming is not None:
+        gameData.deleteInteraction(incoming["id"])
+
+        nationDiplomacy = nation.diplomacy.copy()
+        otherDiplomacy = otherNation.diplomacy.copy()
+
+        nationDiplomacy[diplomacyType.diplomacyKey] = [*nationDiplomacy[diplomacyType.diplomacyKey], otherNation.name]
+        otherDiplomacy[diplomacyType.diplomacyKey] = [*otherDiplomacy[diplomacyType.diplomacyKey], nation.name]
+
+        gameData.updateNation(nation.name, {"diplomacy": nationDiplomacy})
+        gameData.updateNation(otherNation.name, {"diplomacy": otherDiplomacy})
+
+        return True
+
+    gameData.createInteraction(nation.name, otherNation.name, interactionType)
+
+    return False
+
 def declareWar(gameData, nation, target):
     if nation.name == target.name:
         raise ValueError("You can't declare war on yourself")
@@ -131,14 +157,14 @@ def declareWar(gameData, nation, target):
         "war": warDetails
     }
 
-def createWhitePeaceTreaty(gameData, nation, target):
+def createWhitePeaceTreaty(gameData: GameData, nation: Nation, target: Nation):
     treatyName = f"{nation.demonym}-{target.demonym} White Peace"
 
     treaty = {
         "name": treatyName,
         "author": "Auto-Generated",
         "draft": False,
-        "truce": truceTimes["White Peace"],
+        "truce": wpDefaultTruce,
         "reparations": {},
         "borders": {},
         "ratifiers": []
@@ -146,9 +172,13 @@ def createWhitePeaceTreaty(gameData, nation, target):
 
     participants = [nation.name, target.name] + target.diplomacy["Allies"]
 
-    for participant in participants:
-        treaty["borders"][participant] = [territory.name for territory in gameData.getNationTerr(participant)]
-
+    for t in gameData.getAllTerr():
+      if t.nation in participants:
+        if t.nation in treaty["borders"]:
+          treaty["borders"][t.nation].append(t.name)
+        else:
+          treaty["borders"][t.nation] = [t.name]
+          
     if target.ruler is None:
         treaty["ratifiers"].append(target.name)
 

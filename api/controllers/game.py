@@ -327,18 +327,33 @@ def deploy(request: DeployRequest, user=Depends(get_current_user)):
         "result": result
     }
 
-class AllyRequest(BaseModel):
-    nation: str
-
-@router.post("/ally")
-def ally(request: AllyRequest, user=Depends(get_current_user)):
+@router.post("/ally/{nation}")
+def ally(nation: str, user=Depends(get_current_user)):
     checkNation(user)
 
     try:
-        nation = gameData.getNation(user["nation"])
-        otherNation = gameData.getNation(request.nation)
+        myNation = gameData.getNation(user["nation"])
+        otherNation = gameData.getNation(nation)
 
-        result = allyNation(gameData, nation, otherNation)
+        result = allyNation(gameData, myNation, otherNation)
+
+        return {
+            "success": True,
+            "result": result
+        }
+
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+      
+@router.post("/nap/{nation}")
+def ally(nation: str, user=Depends(get_current_user)):
+    checkNation(user)
+
+    try:
+        myNation = gameData.getNation(user["nation"])
+        otherNation = gameData.getNation(nation)
+
+        result = allyNation(gameData, myNation, otherNation)
 
         return {
             "success": True,
