@@ -11,7 +11,7 @@ from api.models import Nation, Territory
 from api.game_logic.income import collectIncome, calcRevByTerr, collectResources, getResourceFlow
 from api.game_logic.shop import buyItem
 from api.game_logic.military.management import deployUnit, getForces, mergeUnits, splitUnit, disbandUnit
-from api.game_logic.diplomacy import allyNation, declareWar
+from api.game_logic.diplomacy import allyNation, declareWar, napNation, trustNation, makeEnemy
 from api.game_logic.admin import registerNation
 from api.game_logic.top import top
 from api.game_logic.give import giveMoney
@@ -329,12 +329,10 @@ def deploy(request: DeployRequest, user=Depends(get_current_user)):
 
 @router.post("/ally/{nation}")
 def ally(nation: str, user=Depends(get_current_user)):
-    checkNation(user)
+    myNation = checkNation(user)
 
     try:
-        myNation = gameData.getNation(user["nation"])
         otherNation = gameData.getNation(nation)
-
         result = allyNation(gameData, myNation, otherNation)
 
         return {
@@ -346,14 +344,44 @@ def ally(nation: str, user=Depends(get_current_user)):
         raise HTTPException(status_code=400, detail=str(e))
       
 @router.post("/nap/{nation}")
-def ally(nation: str, user=Depends(get_current_user)):
-    checkNation(user)
+def nap(nation: str, user=Depends(get_current_user)):
+    myNation = checkNation(user)
 
     try:
-        myNation = gameData.getNation(user["nation"])
         otherNation = gameData.getNation(nation)
+        result = napNation(gameData, myNation, otherNation)
 
-        result = allyNation(gameData, myNation, otherNation)
+        return {
+            "success": True,
+            "result": result
+        }
+
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+      
+@router.post("/trust/{nation}")
+def trust(nation: str, user=Depends(get_current_user)):
+    myNation = checkNation(user)
+
+    try:
+        otherNation = gameData.getNation(nation)
+        result = trustNation(gameData, myNation, otherNation)
+
+        return {
+            "success": True,
+            "result": result
+        }
+
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+       
+@router.post("/enemy/{nation}")
+def enemy(nation: str, user=Depends(get_current_user)):
+    myNation = checkNation(user)
+
+    try:
+        otherNation = gameData.getNation(nation)
+        result = makeEnemy(gameData, myNation, otherNation)
 
         return {
             "success": True,

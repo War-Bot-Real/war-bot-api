@@ -17,3 +17,9 @@ def napAccept(nation: Nation):
 
 def napNews(nation1: Nation, nation2: Nation):
   return f"<b>{nation1.name}</b> and <b>{nation2.name}</b> have agreed to a non-aggression pact."
+
+def trustedMessage(nation: Nation):
+  return f"<b>{nation.name}</b> now trusts you. You are allowed to move troops through their country and use their rails."
+
+def enemyMessage(nation: Nation):
+  return f"<b>{nation.name}</b> has declared you an enemy. This means if you try to enter their airspace, they will attempt to repel your forces."

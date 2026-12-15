@@ -1,6 +1,6 @@
 from api.models import Nation
 from api.database import GameData
-from api.game_logic.messages.diplomacy import allianceNews, napNews, allianceAccept, allianceRequest, napAccept, napRequest
+from api.game_logic.messages.diplomacy import allianceNews, napNews, allianceAccept, allianceRequest, napAccept, napRequest, trustedMessage, enemyMessage
 
 wpDefaultTruce = 7200
 
@@ -85,6 +85,56 @@ def requestDiplomaticAgreement(gameData: GameData, nation: Nation, otherNation: 
     gameData.createInteraction(nation.name, otherNation.name, interactionType)
 
     return False
+
+def trustNation(gameData: GameData, nation: Nation, otherNation: Nation):
+    if nation.name == otherNation.name:
+        raise ValueError("You can't trust yourself")
+
+    if gameData.atWar(nation.name, otherNation.name):
+        raise ValueError(f"You are at war with {otherNation.name}")
+
+    if otherNation.name in nation.diplomacy["Enemies"]:
+        raise ValueError(f"{otherNation.name} is designated an enemy, so can't be trusted!")
+      
+    if otherNation.name in nation.diplomacy["Trusted"]:
+        raise ValueError(f"{otherNation.name} is already trusted")
+
+    diplomacy = nation.diplomacy.copy()
+    diplomacy["Trusted"] = [*diplomacy["Trusted"], otherNation.name]
+
+    gameData.updateNation(nation.name, {"diplomacy": diplomacy})
+
+    gameData.createMessage(None, otherNation.name, "trusted", trustedMessage(nation))
+
+    return {
+        "nation": otherNation.name,
+        "trusted": True
+    }
+
+def makeEnemy(gameData: GameData, nation: Nation, otherNation: Nation):
+    if nation.name == otherNation.name:
+        raise ValueError("You can't designate yourself as an enemy")
+
+    if otherNation.name in nation.diplomacy["Trusted"]:
+        raise ValueError(f"You trust {otherNation.name}, so cannot make them an enemy!")
+
+    if otherNation.name in nation.diplomacy["Allies"]:
+        raise ValueError(f"You are allied to {otherNation.name}, so cannot make them an enemy!")
+      
+    if otherNation.name in nation.diplomacy["Enemies"]:
+        raise ValueError(f"You have already designated {otherNation.name} as an enemy")
+
+    diplomacy = nation.diplomacy.copy()
+    diplomacy["Enemies"] = [*diplomacy["Enemies"], otherNation.name]
+
+    gameData.updateNation(nation.name, {"diplomacy": diplomacy})
+
+    gameData.createMessage(None, otherNation.name, "enemy", enemyMessage(nation))
+
+    return {
+        "nation": otherNation.name,
+        "enemy": True
+    }
 
 def declareWar(gameData, nation, target):
     if nation.name == target.name:

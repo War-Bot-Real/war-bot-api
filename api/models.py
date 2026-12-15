@@ -4,7 +4,6 @@ class Tile:
     self.location = data["location"]
     self.bordering = data["bordering"]
 
-
 class Territory(Tile):
   def __init__(self, data):
     super().__init__(data)
@@ -43,6 +42,9 @@ class Nation:
     self.color = data["color"]
     self.capital = data["capital"]
     self.diplomacy = data["diplomacy"]
+    for i in ["Allies", "Non-Aggression Pacts", "Trusted", "Enemies"]:
+      if i not in self.diplomacy:
+        self.diplomacy[i] = []
     self.ruler = data["ruler"]
     self.centralized = data["centralized"]
     self.last = data["last"]
