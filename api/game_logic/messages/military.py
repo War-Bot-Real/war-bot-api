@@ -186,7 +186,7 @@ def annexAward(defender: str, money: str, stability: str) -> str:
     return f"{defender} has capitulated, and you have been awarded ${money}!\n{stability}"
 
 def annexNews(defenderFlag: str, defender: str, attackerFlag: str, attackerDemonym: str) -> str:
-    return f"<f>{defenderFlag}</f> <b>{defender}</b> has capitulated to <f>{attackerFlag}</f> <b>{attackerDemonym}</b> forces, and now ceases to exist!"
+    return f"<f={defenderFlag}> <b>{defender}</b> has capitulated to <f={attackerFlag}> <b>{attackerDemonym}</b> forces, and now ceases to exist!"
 
 def formatAnnexInventory(inventory: dict[str, int]) -> str:
     items = [f"{item}: {formatNum(quantity)}" for item, quantity in inventory.items() if quantity > 0]
