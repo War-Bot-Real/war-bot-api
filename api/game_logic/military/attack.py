@@ -5,7 +5,7 @@ from api.game_logic.shared import formatTime, findquan, addToDict
 from api.game_logic.military.shared import getDomain, canTakeoff, inRange, findCoastOccupant, findFuelRequired, findOwner, getAllBorders, station, antiAirDef, getNavalPower, devastationRatio, convertIntToBattleId, findCooldown, cooldownMultiplier, getCapacity, getLoad, findWeight, dead, planeCooldown, calcIntegrationTime
 from api.game_logic.shared import formatList, formatNum, getSettings
 from api.game_logic.military.pathFinder import shortestPathFinder
-from api.game_logic.messages.military import formatRetreatMessage, formatIndividualCas, annexAtSea, annexAward, annexFailed, annexNews, annexSuccess, generateMessage
+from api.game_logic.messages.military import formatRetreatMessage, formatIndividualCas, annexAtSea, annexAward, annexFailed, annexNews, annexSuccess, generateMessage, formatAnnexInventory, formatAnnexShips
 from api.game_logic.annexation import annex
 from api.repositories.gameData import GameData
 
@@ -433,7 +433,7 @@ def attack(gameData: GameData, nation: Nation, target: Territory | Sea, units: l
         if battle.attWin:
             retreatmsg = retreatForces(gameData, target, defDivs, unitData)
 
-        annexmsg = generateAnnexMessage(gameData, nation, defN, unitData)
+        sendAnnexMessage(gameData, nation, defN, unitData)
 
         participants = set(allcas.keys())
         participants.add(defN.name)
@@ -1207,7 +1207,7 @@ def formatEncirclementMessage(unitsEncircled: list[Unit]):
     d[i] = i.quantity
   return formatIndividualCas(d, False)
 
-def generateAnnexMessage(gameData, niq: Nation, defN: Nation, unitData=None):
+def sendAnnexMessage(gameData, niq: Nation, defN: Nation, unitData=None):
     if gameData.getNationTerr(defN.name):
         return ""
 
@@ -1222,9 +1222,8 @@ def generateAnnexMessage(gameData, niq: Nation, defN: Nation, unitData=None):
     money = seized.money.get(niq.name, 0)
     moneymsg = f"You have seized ${formatNum(money)}!" if money > 0 else ""
 
-    # TODO: Format seized inventory and ships into display messages.
-    inventorymsg = ""
-    shipsmsg = ""
+    inventorymsg = formatAnnexInventory(seized.inv)
+    shipsmsg = formatAnnexShips(seized.ships)
 
     # TODO: Add ideology-based stability message.
     stabilitymsg = ""
@@ -1234,15 +1233,7 @@ def generateAnnexMessage(gameData, niq: Nation, defN: Nation, unitData=None):
     for n, amount in seized.money.items():
         nat = gameData.getNation(n)
         if nat is not None and amount != 0 and nat != niq:
-            # TODO: Investigate whether additional nation-specific messages are needed.
-            gameData.createMessage(
-                None, nat.name, "annex",
-                annexAward(defN.name, formatNum(amount), "")
-            )
+            gameData.createMessage(None, nat.name, "annex", annexAward(defN.name, formatNum(amount), ""))
 
-    gameData.createMessage(
-        None, None, "news",
-        annexNews(defN.flag, defN.name, niq.flag, niq.demonym)
-    )
-
-    return msg
+    gameData.createMessage(None, niq.name, "annex", msg)
+    gameData.createMessage(None, None, "news", annexNews(defN.flag, defN.name, niq.flag, niq.demonym))
