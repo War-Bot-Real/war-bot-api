@@ -31,8 +31,13 @@ def make_attack_scenario(at_war):
     )
     plane = make_unit("FI-1", "Fighter", "France", "Paris")
     wars = [{
+        "id": 1,
         "type": "war",
-        "details": {"aggressors": ["France"], "defenders": ["Spain"]}
+        "details": {
+            "aggressors": ["France"],
+            "defenders": ["Spain"],
+            "treaties": []
+        }
     }] if at_war else []
     game_data = InMemoryGameData(
         territories=[home, target],
