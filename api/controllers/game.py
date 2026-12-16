@@ -14,7 +14,7 @@ from api.game_logic.military.management import deployUnit, getForces, mergeUnits
 from api.game_logic.diplomacy import allyNation, declareWar, napNation, trustNation, makeEnemy
 from api.game_logic.admin import registerNation
 from api.game_logic.top import top
-from api.game_logic.give import giveMoney
+from api.game_logic.give import giveMoney, cedeTerritory
 from api.game_logic.military.attack import attack as executeAttack
 from api.game_logic.military.movement import executeMove, executeHaul
 from api.game_logic.military.loading import executeLoad, executeUnload
@@ -920,3 +920,12 @@ def setUsername(username: str, user=Depends(get_current_user)):
 @router.get("/unitdata")
 def getUnitData():
     return gameData.getDefaultGameData()["Units"]
+
+@router.post("/cede/{territory}/{nation}")
+def cedeEndpoint(territory: str, recipient: str, user=Depends(get_current_user)):
+    nation = checkNation(user)
+    try:
+        result = cedeTerritory(gameData, nation, territory, recipient)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"success": True, "result": result}
