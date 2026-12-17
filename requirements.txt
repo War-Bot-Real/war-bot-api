@@ -3,3 +3,5 @@ supabase
 pydantic
 python-dotenv
 requests
+uvicorn
+tzdata
