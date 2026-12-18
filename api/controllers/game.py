@@ -921,11 +921,11 @@ def setUsername(username: str, user=Depends(get_current_user)):
 def getUnitData():
     return gameData.getDefaultGameData()["Units"]
 
-@router.post("/cede/{territory}/{nation}")
-def cedeEndpoint(territory: str, recipient: str, user=Depends(get_current_user)):
+@router.post("/cede/{territory}/{recipientNation}")
+def cedeEndpoint(territory: str, recipientNation: str, user=Depends(get_current_user)):
     nation = checkNation(user)
     try:
-        result = cedeTerritory(gameData, nation, territory, recipient)
+        result = cedeTerritory(gameData, nation, territory, recipientNation)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {"success": True, "result": result}
