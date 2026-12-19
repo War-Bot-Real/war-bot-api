@@ -42,32 +42,65 @@ def confirmDiscordLink(request: DiscordLinkRequest, user: User = Depends(get_cur
     if user.source != "bot":
         raise HTTPException(status_code=403, detail="This endpoint can only be used by the Discord bot")
 
-    res = supabase.table("discord_link_codes").select("code, player_id, expires_at").eq("code", request.code.upper()).execute()
+    if user.discord_id != request.discord_id:
+        raise HTTPException(status_code=400, detail="Discord ID does not match the authenticated Discord user")
+
+    code = request.code.upper()
+
+    res = supabase.table("discord_link_codes").select("code, player_id, expires_at").eq("code", code).execute()
     if not res.data:
         raise HTTPException(status_code=400, detail="Invalid linking code")
-
     link = res.data[0]
     
     expires_at = datetime.fromisoformat(link["expires_at"].replace("Z", "+00:00"))
     if datetime.now(timezone.utc) >= expires_at:
-        supabase.table("discord_link_codes").delete().eq("code", request.code.upper()).execute()
+        supabase.table("discord_link_codes").delete().eq("code", code).execute()
         raise HTTPException(status_code=400, detail="Linking code has expired")
 
-    player_res = supabase.table("players").select("id, discord_id").eq("id", link["player_id"]).execute()
-    if not player_res.data:
+    web_player_res = supabase.table("players").select(
+        "id, auth_user_id, discord_id, username"
+    ).eq("id", link["player_id"]).execute()
+
+    if not web_player_res.data:
         raise HTTPException(status_code=404, detail="Player not found")
 
-    player = player_res.data[0]
-    if player["discord_id"] is not None:
-        supabase.table("discord_link_codes").delete().eq("code", request.code.upper()).execute()
+    web_player = web_player_res.data[0]
+
+    if web_player["discord_id"] is not None:
+        supabase.table("discord_link_codes").delete().eq("code", code).execute()
         raise HTTPException(status_code=400, detail="A Discord account is already linked to this player")
 
-    existing_res = supabase.table("players").select("id").eq("discord_id", request.discord_id).execute()
-    if existing_res.data:
-        raise HTTPException(status_code=400, detail="This Discord account is already linked to a player")
+    if user.id is None:
+        supabase.table("players").update({
+            "discord_id": request.discord_id
+        }).eq("id", web_player["id"]).execute()
 
-    supabase.table("players").update({"discord_id": request.discord_id}).eq("id", link["player_id"]).execute()
-    supabase.table("discord_link_codes").delete().eq("code", request.code.upper()).execute()
+    else:
+        if user.auth_user_id is not None:
+            raise HTTPException(status_code=400, detail="This Discord account is already linked to a web account")
+
+        web_nation_res = supabase.table("nations").select("name").eq("ruler", web_player["id"]).execute()
+        
+        web_nation = web_nation_res.data[0]["name"] if web_nation_res.data else None
+        discord_nation = user.nation.name if user.nation else None
+
+        if web_nation and discord_nation and web_nation != discord_nation:
+            raise HTTPException(
+                status_code=400,
+                detail="These accounts belong to different nations and cannot be merged"
+            )
+
+        if discord_nation and not web_nation:
+            keep_id, delete_id = user.id, web_player["id"]
+        else:
+            keep_id, delete_id = web_player["id"], user.id
+
+        supabase.rpc("merge_players", {
+            "p_keep_player_id": keep_id,
+            "p_delete_player_id": delete_id
+        }).execute()
+
+    supabase.table("discord_link_codes").delete().eq("code", code).execute()
 
     return {
         "success": True,
