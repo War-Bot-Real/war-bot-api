@@ -92,13 +92,20 @@ def confirmDiscordLink(request: DiscordLinkRequest, user: User = Depends(get_cur
 
         if discord_nation and not web_nation:
             keep_id, delete_id = user.id, web_player["id"]
+            keep_username, delete_username = user.username, web_player["username"]
         else:
             keep_id, delete_id = web_player["id"], user.id
+            keep_username, delete_username = web_player["username"], user.username
 
         supabase.rpc("merge_players", {
             "p_keep_player_id": keep_id,
             "p_delete_player_id": delete_id
         }).execute()
+
+        if keep_username is None and delete_username is not None:
+            supabase.table("players").update({
+                "username": delete_username
+            }).eq("id", keep_id).execute()
 
     supabase.table("discord_link_codes").delete().eq("code", code).execute()
 
