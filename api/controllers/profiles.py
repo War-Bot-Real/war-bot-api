@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from api.controllers.game import get_current_user
 from api.database import supabase
+from api.models import User
 
 router = APIRouter(tags=["profiles"])
 
@@ -14,9 +15,9 @@ def generateDiscordLinkCode():
     return "".join(secrets.choice(alphabet) for _ in range(8))
     
 @router.post("/discord/link/generate")
-def startDiscordLink(user=Depends(get_current_user)):
+def startDiscordLink(user: User = Depends(get_current_user)):
     
-    player_id = user["id"]
+    player_id = user.id
     supabase.table("discord_link_codes").delete().eq("player_id", player_id).execute()
     
     code = generateDiscordLinkCode()
@@ -37,8 +38,8 @@ class DiscordLinkRequest(BaseModel):
     discord_id: str    
     
 @router.post("/discord/link/confirm")
-def confirmDiscordLink(request: DiscordLinkRequest, user=Depends(get_current_user)):
-    if user.get("source") != "bot":
+def confirmDiscordLink(request: DiscordLinkRequest, user: User = Depends(get_current_user)):
+    if user.source != "bot":
         raise HTTPException(status_code=403, detail="This endpoint can only be used by the Discord bot")
 
     res = supabase.table("discord_link_codes").select("code, player_id, expires_at").eq("code", request.code.upper()).execute()
@@ -74,10 +75,10 @@ def confirmDiscordLink(request: DiscordLinkRequest, user=Depends(get_current_use
     }
 
 @router.patch("/username/{username}")
-def setUsername(username: str, user=Depends(get_current_user)):
+def setUsername(username: str, user: User = Depends(get_current_user)):
     username = username.strip()
     if not username:
         raise HTTPException(status_code=400, detail="Username cannot be empty")
 
-    supabase.table("players").update({"username": username}).eq("id", user["id"]).execute()
+    supabase.table("players").update({"username": username}).eq("id", user.id).execute()
     return {"success": True, "username": username}

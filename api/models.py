@@ -1,3 +1,7 @@
+from dataclasses import dataclass
+from typing import Literal
+
+
 class Tile:
   def __init__(self, data):
     self.name = data["name"]
@@ -97,3 +101,13 @@ class War:
       self.aggressors = data['details']['aggressors']
       self.defenders = data['details']['defenders']
       self.treaties = data['details']['treaties']
+
+@dataclass
+class User:
+  id: int | str | None = None
+  auth_user_id: str | None = None
+  discord_id: str | None = None
+  admin: bool = False
+  username: str | None = None
+  nation: Nation | None = None
+  source: Literal["bot", "website"] = "website"

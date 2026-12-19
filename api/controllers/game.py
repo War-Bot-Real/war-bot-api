@@ -5,7 +5,7 @@ from typing import Optional, Literal
 
 from api.auth import get_current_user
 from api.database import gameData, supabase
-from api.models import Nation, Territory
+from api.models import User, Nation, Territory
 from api.game_logic.income import collectIncome, calcRevByTerr, collectResources, getResourceFlow
 from api.game_logic.shop import buyItem
 from api.game_logic.military.management import deployUnit, getForces, mergeUnits, splitUnit, disbandUnit
@@ -53,12 +53,12 @@ def getNations():
   return res.data
 
 @router.get("/nation/{nation}")
-def getNation(nation: str, user = Depends(get_current_user)):
-  if user["admin"]:
+def getNation(nation: str, user: User = Depends(get_current_user)):
+  if user.admin:
     res = supabase.table("nations").select("*").eq("name", nation).execute()
-  elif user["nation"] == nation:
+  elif user.nation is not None and user.nation.name == nation:
     res = supabase.table("nations").select("*").eq("name", nation).execute()
-  elif user.get("source") == "bot":
+  elif user.source == "bot":
     res = supabase.table("nations").select(", ".join(nationPublicFields + ["channel"])).eq("name", nation).execute()
   else:
     res = supabase.table("nations").select(", ".join(nationPublicFields)).eq("name", nation).execute()
@@ -231,14 +231,14 @@ def getMarket():
     res = supabase.table("market").select("*").execute()
     return res.data
 
-def checkNation(user) -> Nation:
-  if user["nation"] is None:
+def checkNation(user: User) -> Nation:
+  if user.nation is None:
     raise HTTPException(status_code=403, detail="User is not a nation.")
-  return gameData.getNation(user["nation"])
+  return user.nation
 
 @router.patch("/settax/{rate}")
-def settax(rate: int, user = Depends(get_current_user)):
-  checkNation(user)
+def settax(rate: int, user: User = Depends(get_current_user)):
+  nation = checkNation(user)
   
   if rate < 0:
     raise HTTPException(status_code=400, detail="Tax rate cannot be below 0!")
@@ -246,28 +246,28 @@ def settax(rate: int, user = Depends(get_current_user)):
   if rate > 100:
     raise HTTPException(status_code=400, detail="Tax rate cannot be above 100!")
   
-  res = supabase.table("nations").update({"tax_rate": rate}).eq("name", user["nation"]).execute()
+  res = supabase.table("nations").update({"tax_rate": rate}).eq("name", nation.name).execute()
   return res.data[0]
 
 @router.get("/bal")
-def balance(user = Depends(get_current_user)):
-  checkNation(user)
+def balance(user: User = Depends(get_current_user)):
+  nation = checkNation(user)
   
-  res = supabase.table("nations").select("balance, stability, political_power").eq("name", user["nation"]).execute()
+  res = supabase.table("nations").select("balance, stability, political_power").eq("name", nation.name).execute()
   return res.data[0]
 
 @router.get("/inv")
-def inventory(user = Depends(get_current_user)):
-  checkNation(user)
+def inventory(user: User = Depends(get_current_user)):
+  nation = checkNation(user)
   
-  res = supabase.table("nations").select("inventory").eq("name", user["nation"]).execute()
+  res = supabase.table("nations").select("inventory").eq("name", nation.name).execute()
   return res.data[0]
 
 @router.get("/income")
-def income(user = Depends(get_current_user)):
+def income(user: User = Depends(get_current_user)):
     checkNation(user)
 
-    res = supabase.table("nations").select("*").eq("ruler", user["id"]).execute()
+    res = supabase.table("nations").select("*").eq("ruler", user.id).execute()
 
     if not res.data:
         raise HTTPException(status_code=404, detail="User Nation not found")
@@ -286,11 +286,10 @@ class BuyRequest(BaseModel):
     quantity: int
     
 @router.post("/buy")
-def buy(request: BuyRequest, user=Depends(get_current_user)):
-    checkNation(user)
+def buy(request: BuyRequest, user: User = Depends(get_current_user)):
+    nation = checkNation(user)
 
     try:
-        nation = gameData.getNation(user["nation"])
         result = buyItem(nation, gameData, request.item, request.quantity)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -306,9 +305,8 @@ class DeployRequest(BaseModel):
     territory: str    
     
 @router.post("/deploy")
-def deploy(request: DeployRequest, user=Depends(get_current_user)):
-    checkNation(user)
-    nation = gameData.getNation(user["nation"])
+def deploy(request: DeployRequest, user: User = Depends(get_current_user)):
+    nation = checkNation(user)
 
     territory = supabase.table("territories").select("*").eq("name", request.territory).execute()
 
@@ -397,11 +395,10 @@ class DeclareWarRequest(BaseModel):
     nation: str
   
 @router.post("/declarewar")
-def declareWarEndpoint(request: DeclareWarRequest, user=Depends(get_current_user)):
-    checkNation(user)
+def declareWarEndpoint(request: DeclareWarRequest, user: User = Depends(get_current_user)):
+    nation = checkNation(user)
 
     try:
-        nation = gameData.getNation(user["nation"])
         target = gameData.getNation(request.nation)
         result = declareWar(gameData, nation, target)
     except ValueError as e:
@@ -413,14 +410,14 @@ def declareWarEndpoint(request: DeclareWarRequest, user=Depends(get_current_user
     }
 
 @router.get("/messages")
-def getMessages(user=Depends(get_current_user)):
+def getMessages(user: User = Depends(get_current_user)):
   toAll = supabase.table("messages").select("*").eq("recipient", None).execute()
   
-  if user["nation"] is None:
+  if user.nation is None:
     return toAll.data
   
-  recieved = supabase.table("messages").select("*").eq("recipient", user["nation"]).execute()
-  sent = supabase.table("messages").select("*").eq("sender", user["nation"]).execute()
+  recieved = supabase.table("messages").select("*").eq("recipient", user.nation.name).execute()
+  sent = supabase.table("messages").select("*").eq("sender", user.nation.name).execute()
   news = supabase.table("messages").select("*").eq("type", "news").execute()
   
   return {
@@ -429,7 +426,7 @@ def getMessages(user=Depends(get_current_user)):
   }
 
 @router.get("/last/read")
-def getMessages(user=Depends(get_current_user)):
+def getMessages(user: User = Depends(get_current_user)):
     nation = checkNation(user)
 
     if "read" not in nation.last:
