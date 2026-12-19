@@ -4,10 +4,16 @@ import io
 import math
 
 from api.models import Nation
+from api.repositories.gameData import GameData
 
-def registerNation(gameData, nation: Nation, ruler, channel):
-    if not nation.ruler:
+def registerNation(gameData: GameData, nation: Nation, ruler, channel):
+    print(nation.ruler)
+    if nation.ruler:
         raise ValueError("That nation already has a ruler!")
+    
+    for i in gameData.getAllNations():
+      if i.ruler == ruler:
+        raise ValueError("That user already leads a nation!")
 
     gameData.updateNation(nation.name, {"ruler": ruler, "channel": channel})
 

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
+from typing import Optional
 
 from api.database import gameData, supabase
 from api.auth import checkAdmin
@@ -10,22 +11,19 @@ router = APIRouter(tags=["admin"])
 class RegisterRequest(BaseModel):
     nation: str
     ruler: int
-    channel: int
+    channel: Optional[int]
 
 @router.post("/register")
 def register(data: RegisterRequest, user=Depends(checkAdmin)):
     nation = gameData.getNation(data.nation)
-    
-    if not user.discord_id:
-        raise HTTPException(status_code=400, detail="Discord ID is required")
 
-    player_res = supabase.table("players").select("id").eq("discord_id", user.discord_id).execute()
+    player_res = supabase.table("players").select("id").eq("discord_id", data.ruler).execute()
 
     if player_res.data:
         ruler = player_res.data[0]["id"]
     else:
         player_res = supabase.table("players").insert({
-            "discord_id": user.discord_id
+            "discord_id": data.ruler
         }).execute()
 
         if not player_res.data:
