@@ -6,7 +6,7 @@ import math
 from api.models import Nation
 
 def registerNation(gameData, nation: Nation, ruler, channel):
-    if nation.ruler != 0:
+    if not nation.ruler:
         raise ValueError("That nation already has a ruler!")
 
     gameData.updateNation(nation.name, {"ruler": ruler, "channel": channel})
