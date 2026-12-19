@@ -1,4 +1,5 @@
 from api.models import Territory, Nation
+from api.game_logic.shared import formatTime
 
 taxCooldown = 1800
 
@@ -75,8 +76,9 @@ def calcStabRevEffect(stab: int):
 
 def calcRevByTerr(gameData, nation):
     rev = {}
+    gameTime = gameData.gameTime()
     for t in gameData.getNationTerr(nation.name):
-        rev[t.name] = round(calcTerritoryRev(gameData.gameTime(), t, nation) * nation.tax_rate / 2000, 2)
+        rev[t.name] = round(calcTerritoryRev(gameTime, t, nation) * nation.tax_rate / 2000, 2)
     return rev
 
 def findppgain(taxRate: int) -> float | int:
@@ -86,26 +88,25 @@ def findppgain(taxRate: int) -> float | int:
     return round(pp, 2)
 
 
-def getResources(gameData, nation: Nation) -> dict:
+def getResources(terrList: list[Territory]) -> dict:
     resources = {}
-    for terr in gameData.getNationTerr(nation.name):
+    for terr in terrList:
         for resource, amount in terr.resources.items():
-            if resource == "Oil" and not any(
-                building["Name"] == "Oil Drill" for building in terr.buildings
-            ):
+            if resource == "Oil" and not any(building["Name"] == "Oil Drill" for building in terr.buildings):
                 continue
             resources[resource] = resources.get(resource, 0) + amount
     return {resource: round(amount, 2) for resource, amount in resources.items()}
 
 
 def getResourceFlow(gameData, nation: Nation) -> dict:
-    res = getResources(gameData, nation)
+    terrList = gameData.getNationTerr(nation.name)
+    res = getResources(terrList)
     ideBoost = 1.0  # TODO: Apply ideology resource multiplier
 
     for resource in res:
         res[resource] *= ideBoost
 
-    for terr in gameData.getNationTerr(nation.name):
+    for terr in terrList:
         if any(building["Name"] == "Fuel Refinery" for building in terr.buildings):
             if "Fuel" not in res:
                 res["Fuel"] = 0
@@ -183,7 +184,7 @@ def collectIncome(gameData, nation: Nation):
         previousTax = currentTime - taxCooldown
 
     if previousTax + taxCooldown > currentTime:
-        raise ValueError(f"Can't collect yet! Next collection in {previousTax + taxCooldown - currentTime} seconds.")
+        raise ValueError(f"Can't collect yet! Next collection in {formatTime(previousTax + taxCooldown - currentTime)}.")
 
     elapsed = currentTime - previousTax
 
