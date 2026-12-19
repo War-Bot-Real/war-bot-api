@@ -10,7 +10,6 @@ from api.game_logic.income import collectIncome, calcRevByTerr, collectResources
 from api.game_logic.shop import buyItem
 from api.game_logic.military.management import deployUnit, getForces, mergeUnits, splitUnit, disbandUnit
 from api.game_logic.diplomacy import allyNation, declareWar, napNation, trustNation, makeEnemy
-from api.game_logic.admin import registerNation
 from api.game_logic.top import top
 from api.game_logic.give import giveMoney, cedeTerritory
 from api.game_logic.military.attack import attack as executeAttack
