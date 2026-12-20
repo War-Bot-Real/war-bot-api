@@ -67,7 +67,7 @@ def getNation(nation: str, user: User = Depends(get_current_user)):
 @router.get("/channels")
 def getNationChannels(user: User = Depends(get_current_user)):
   if user.source == "bot" or user.admin:
-    res = supabase.table("nations").select("nation, channel").execute()
+    res = supabase.table("nations").select("name, channel").execute()
   else:
     raise HTTPException(status_code=401, detail="You do not have permission to access this endpoint.")
     
