@@ -1,6 +1,6 @@
 from api.models import Nation
 from api.database import GameData
-from api.game_logic.messages.diplomacy import allianceNews, napNews, allianceAccept, allianceRequest, napAccept, napRequest, trustedMessage, enemyMessage, callInMessage
+from api.game_logic.messages.diplomacy import allianceNews, napNews, allianceAccept, allianceRequest, napAccept, napRequest, trustedMessage, enemyMessage, callInMessage, declareWarAllyMessage, declareWarMessage, declareWarNews
 
 wpDefaultTruce = 7200
 
@@ -135,7 +135,7 @@ def makeEnemy(gameData: GameData, nation: Nation, otherNation: Nation):
         "nation": otherNation.name,
         "enemy": True
     }
-
+    
 def declareWar(gameData, nation, target):
     if nation.name == target.name:
         raise ValueError("You can't declare war on yourself")
@@ -149,13 +149,6 @@ def declareWar(gameData, nation, target):
     if target.name in nation.diplomacy["Trusted"]:
         raise ValueError("You cannot go to war with someone you trust")
 
-    napBroken = False
-
-    if target.name in nation.diplomacy["Non-Aggression Pacts"]:
-        if nation.ideology != "Fascism":
-            raise ValueError(f"You currently have a non-aggression pact with {target.name}")
-        napBroken = True
-
     # TODO: Implement the actual political power cost.
     ppCost = 30
 
@@ -165,35 +158,24 @@ def declareWar(gameData, nation, target):
     defenders = [target.name] + target.diplomacy["Allies"]
 
     treatyName = createWhitePeaceTreaty(gameData, nation, target)
+    warName = f"{nation.demonym}-{target.demonym} War"
     warDetails = {
         "aggressors": [nation.name],
         "defenders": defenders,
         "treaties": [treatyName],
-        "name": f"{nation.demonym}-{target.demonym} War"
+        "name": warName
     }
 
     gameData.createInteraction(nation.name, target.name, "war", warDetails)
 
     nationDiplomacy = nation.diplomacy.copy()
 
-    breakmsg = ""
-    if napBroken:
-        nationDiplomacy["Non-Aggression Pacts"].remove(target.name)
-
-        targetDiplomacy = target.diplomacy.copy()
-        targetDiplomacy["Non-Aggression Pacts"].remove(nation.name)
-
-        gameData.updateNation(target.name, {
-            "diplomacy": targetDiplomacy
-        })
-        breakmsg = ", breaking your non-aggression pact" if napBroken else ""
-
-    gameData.createMessage(None, target.name, "war", f"Alert! {nation.name} has declared war on {target.name}{breakmsg}!")
+    gameData.createMessage(None, target.name, "war", declareWarMessage(nation, target))
 
     for allyName in target.diplomacy["Allies"]:
-        gameData.createMessage(None, allyName, "war", f"You have been called into the {nation.demonym}-{target.demonym} War on the side of {target.name}!")
+        gameData.createMessage(None, allyName, "war", declareWarAllyMessage(warName, target))
 
-    gameData.createMessage(None, None, "news", f"{nation.name} has declared war on {target.name}!")
+    gameData.createMessage(None, None, "news", declareWarNews(nation, target))
     
     gameData.updateNation(nation.name, {
         "political_power": nation.political_power - ppCost,
@@ -203,7 +185,6 @@ def declareWar(gameData, nation, target):
     return {
         "target": target.name,
         "cost": ppCost,
-        "nap_broken": napBroken,
         "war": warDetails
     }
 

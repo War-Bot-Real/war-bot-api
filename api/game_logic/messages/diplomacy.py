@@ -24,5 +24,14 @@ def trustedMessage(nation: Nation):
 def enemyMessage(nation: Nation):
   return f"<f={nation.flag}> <b>{nation.name}</b> has declared you an enemy. This means if you try to enter their airspace, they will attempt to repel your forces."
 
+def declareWarMessage(nation, target):
+  return f"Alert!\n<f={nation.flag}><b>{nation.name}</b> has declared war on <b>{target.name}</b>!"
+
+def declareWarAllyMessage(warName, target):
+  return f"You have been called into the <b>{warName}</b> on the side of <b>{target.name}</b>!"
+
+def declareWarNews(nation: Nation, target: Nation):
+  return f"<b>BREAKING NEWS!</b>\n<f={nation.flag}> <b>{nation.name}</b> has declared war on <f={target.flag}> <b>{target.name}</b>!"
+
 def callInMessage(nation: Nation, warName: str):
   return f"<f={nation.flag}> <b>{nation.name}</b> has asked you to join their side of the <b>{warName}</b>!"
