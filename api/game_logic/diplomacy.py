@@ -1,6 +1,6 @@
 from api.models import Nation
 from api.database import GameData
-from api.game_logic.messages.diplomacy import allianceNews, napNews, allianceAccept, allianceRequest, napAccept, napRequest, trustedMessage, enemyMessage
+from api.game_logic.messages.diplomacy import allianceNews, napNews, allianceAccept, allianceRequest, napAccept, napRequest, trustedMessage, enemyMessage, callInMessage
 
 wpDefaultTruce = 7200
 
@@ -168,7 +168,8 @@ def declareWar(gameData, nation, target):
     warDetails = {
         "aggressors": [nation.name],
         "defenders": defenders,
-        "treaties": [treatyName]
+        "treaties": [treatyName],
+        "name": f"{nation.demonym}-{target.demonym} War"
     }
 
     gameData.createInteraction(nation.name, target.name, "war", warDetails)
@@ -234,3 +235,79 @@ def createWhitePeaceTreaty(gameData: GameData, nation: Nation, target: Nation):
     gameData.createTreaty(treaty)
     
     return treatyName
+
+def callInWar(gameData: GameData, niq: Nation, nation: Nation, warIdentifier: int | str):
+    if nation.name == niq.name:
+        raise ValueError("You cannot call yourself into a war")
+
+    wars = gameData.getWars()
+
+    if isinstance(warIdentifier, int):
+        matches = [war for war in wars if war.id == warIdentifier]
+    else:
+        matches = [war for war in wars if war.name.lower() == warIdentifier.strip().lower()]
+
+    if not matches:
+        raise ValueError("That is not a valid war")
+
+    if len(matches) > 1:
+        raise ValueError("Multiple wars found. Be more specific.")
+
+    war = matches[0]
+
+    if niq.name in war.aggressors:
+        side = "Aggressors"
+        opposingSide = war.defenders
+    elif niq.name in war.defenders:
+        side = "Defenders"
+        opposingSide = war.aggressors
+    else:
+        raise ValueError("You are not a part of this war")
+
+    if nation.name in war.aggressors:
+        if side == "Aggressors":
+            raise ValueError(f"{nation.name} is already on your side")
+        raise ValueError(f"{nation.name} is on the opposing side")
+
+    if nation.name in war.defenders:
+        if side == "Defenders":
+            raise ValueError(f"{nation.name} is already on your side")
+        raise ValueError(f"{nation.name} is on the opposing side")
+
+    if nation.name not in niq.diplomacy["Allies"]:
+        raise ValueError(f"You are not allied with {nation.name}")
+
+    currentTime = gameData.gameTime()
+    opposingNation = opposingSide[0]
+
+    for interaction in gameData.getInteractions("truce"):
+        if interaction["details"]["expires"] <= currentTime:
+            continue
+
+        if {interaction["from"], interaction["to"]} == {nation.name, opposingNation}:
+            raise ValueError(f"{nation.name} is currently in a truce with {opposingNation}, so they cannot join just yet.")
+
+    for interaction in gameData.getInteractions("Call In"):
+        details = interaction["details"]
+
+        if interaction["to"] == nation.name and details["war_id"] == war.id and details["side"] == side:
+            raise ValueError(f"Someone on your side has already called {nation.name} into this war")
+
+    gameData.createInteraction(
+        niq.name,
+        nation.name,
+        "Call In",
+        {
+            "war_id": war.id,
+            "side": side
+        }
+    )
+    
+    gameData.createMessage(None, nation.name, "Call In", callInMessage(niq, war.name))
+
+    return {
+        "nation": nation.name,
+        "war_id": war.id,
+        "war_name": war.details["name"],
+        "side": side
+    }

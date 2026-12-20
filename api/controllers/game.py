@@ -9,7 +9,7 @@ from api.models import User, Nation, Territory
 from api.game_logic.income import collectIncome, calcRevByTerr, collectResources, getResourceFlow
 from api.game_logic.shop import buyItem
 from api.game_logic.military.management import deployUnit, getForces, mergeUnits, splitUnit, disbandUnit
-from api.game_logic.diplomacy import allyNation, declareWar, napNation, trustNation, makeEnemy
+from api.game_logic.diplomacy import allyNation, declareWar, napNation, trustNation, makeEnemy, callInWar
 from api.game_logic.top import top
 from api.game_logic.give import giveMoney, cedeTerritory
 from api.game_logic.military.attack import attack as executeAttack
@@ -844,3 +844,18 @@ def cedeEndpoint(territory: str, recipientNation: str, user=Depends(get_current_
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     return {"success": True, "result": result}
+
+@router.post("/callin/{nation}/{war}")
+def callIn(nation: str, war: str, user: User = Depends(get_current_user)):
+    checkNation(user)
+    try:
+        warIdentifier = int(war)
+    except ValueError:
+        warIdentifier = war
+
+    try:
+        result = callInWar(gameData, user.nation, gameData.getNation(nation), warIdentifier)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    return result

@@ -101,6 +101,7 @@ class War:
       self.aggressors = data['details']['aggressors']
       self.defenders = data['details']['defenders']
       self.treaties = data['details']['treaties']
+      self.name = data['details']['name']
 
 @dataclass
 class User:
