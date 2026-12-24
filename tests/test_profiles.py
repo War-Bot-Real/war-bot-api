@@ -142,10 +142,7 @@ def make_discord_user(*, auth_user_id=None, username="discord-name", nation=None
 
 
 def confirm_link(profiles, user):
-    return profiles.confirmDiscordLink(
-        profiles.DiscordLinkRequest(code="abcd1234", discord_id="discord-1"),
-        user
-    )
+    return profiles.confirmDiscordLink("abcd1234", user)
 
 
 def test_link_rejects_discord_player_already_linked_to_auth_account(profile_api):

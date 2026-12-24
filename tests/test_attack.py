@@ -34,6 +34,7 @@ def make_attack_scenario(at_war):
         "id": 1,
         "type": "war",
         "details": {
+            "name": "France-Spain War",
             "aggressors": ["France"],
             "defenders": ["Spain"],
             "treaties": []

@@ -207,6 +207,7 @@ def test_naval_units_cannot_enter_sea_occupied_by_warring_surface_ship(
         "id": 1,
         "type": "war",
         "details": {
+            "name": "France-Spain War",
             "aggressors": ["France"],
             "defenders": ["Spain"],
             "treaties": []
@@ -241,6 +242,7 @@ def test_naval_units_can_enter_sea_with_submarine(
         "id": 1,
         "type": "war",
         "details": {
+            "name": "France-Spain War",
             "aggressors": ["France"],
             "defenders": ["Spain"],
             "treaties": []
