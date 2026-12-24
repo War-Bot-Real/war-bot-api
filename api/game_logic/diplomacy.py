@@ -1,6 +1,7 @@
 from api.models import Nation
 from api.database import GameData
 from api.game_logic.messages.diplomacy import allianceNews, napNews, allianceAccept, allianceRequest, napAccept, napRequest, trustedMessage, enemyMessage, callInMessage, declareWarAllyMessage, declareWarMessage, declareWarNews
+from api.game_logic.shared import formatTime
 
 wpDefaultTruce = 7200
 
@@ -291,4 +292,92 @@ def callInWar(gameData: GameData, niq: Nation, nation: Nation, warIdentifier: in
         "war_id": war.id,
         "war_name": war.details["name"],
         "side": side
+    }
+
+def joinWar(gameData, nation, warIdentifier, side=None):
+    wars = gameData.getWars()
+
+    if type(warIdentifier) is int:
+        matches = [w for w in wars if w.id == warIdentifier]
+    else:
+        matches = [w for w in wars if w.name.lower() == str(warIdentifier).strip().lower()]
+
+    if not matches:
+        raise ValueError("That is not a valid war name.")
+
+    if len(matches) > 1:
+        raise ValueError("Multiple wars found. Be more specific.")
+
+    war = matches[0]
+
+    if nation.name in war.aggressors + war.defenders:
+        raise ValueError("You are already in this war!")
+
+    invitations = [i for i in gameData.getInteractions("Call In") if i["to"] == nation.name and i["details"]["war_id"] == war.id]
+
+    invitedSides = list({i["details"]["side"] for i in invitations})
+
+    if not invitedSides:
+        raise ValueError("You have not been asked to join this war.")
+
+    if len(invitedSides) > 1:
+        if side not in ("Aggressors", "Defenders"):
+            raise ValueError("You have conflicting invitations. Specify which side you'd like to join.")
+        if side not in invitedSides:
+            raise ValueError("You have not been invited to that side.")
+    else:
+        invitedSide = invitedSides[0]
+        if side is not None and side != invitedSide:
+            raise ValueError("You have not been invited to that side.")
+        side = invitedSide
+
+    opposingSide = war.defenders if side == "Aggressors" else war.aggressors
+    opposingLeader = opposingSide[0]
+
+    if opposingLeader in nation.diplomacy["Allies"]:
+        raise ValueError(f"You are currently in an alliance with {opposingLeader}. Break the alliance before joining this war. (Once the alliance is broken, a {formatTime(diplomacyTypes['ally'].brokenPenalty)} truce will apply, preventing you from joining immediately)")
+
+    if opposingLeader in nation.diplomacy["Non-Aggression Pacts"]:
+        raise ValueError(f"You currently have a non-aggression pact with {opposingLeader}. Break the alliance before joining this war. (Once the alliance is broken, a {formatTime(diplomacyTypes['nap'].brokenPenalty)} truce will apply, preventing you from joining immediately)")
+
+    currentTime = gameData.gameTime()
+
+    for interaction in gameData.getInteractions("truce"):
+        if interaction["details"]["expires"] <= currentTime:
+            continue
+
+        if {interaction["from"], interaction["to"]} == {nation.name, opposingLeader}:
+            raise ValueError(f"You are currently in a truce with {opposingLeader}!")
+
+    if side == "Aggressors":
+        war.aggressors.append(nation.name)
+    else:
+        war.defenders.append(nation.name)
+
+    gameData.updateInteraction(war.id, {
+        "details": {
+            "name": war.name,
+            "aggressors": war.aggressors,
+            "defenders": war.defenders,
+            "treaties": war.treaties
+        }
+    })
+
+    treaty = gameData.getTreaty(war.treaties[0])
+    treaty.borders[nation.name] = [
+        territory.name
+        for territory in gameData.getNationTerr(nation.name)
+    ]
+
+    gameData.updateTreaty(treaty.name, {
+        "borders": treaty.borders
+    })
+
+    for interaction in invitations:
+        gameData.deleteInteraction(interaction["id"])
+
+    return {
+        "war": war,
+        "side": side,
+        "leader": war.aggressors[0] if side == "Aggressors" else war.defenders[0]
     }

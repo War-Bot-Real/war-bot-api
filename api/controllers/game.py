@@ -9,7 +9,7 @@ from api.models import User, Nation, Territory
 from api.game_logic.income import collectIncome, calcRevByTerr, collectResources, getResourceFlow
 from api.game_logic.shop import buyItem
 from api.game_logic.military.management import deployUnit, getForces, mergeUnits, splitUnit, disbandUnit
-from api.game_logic.diplomacy import allyNation, declareWar, napNation, trustNation, makeEnemy, callInWar
+from api.game_logic.diplomacy import allyNation, declareWar, napNation, trustNation, makeEnemy, callInWar, joinWar
 from api.game_logic.top import top
 from api.game_logic.give import giveMoney, cedeTerritory
 from api.game_logic.military.attack import attack as executeAttack
@@ -859,3 +859,29 @@ def callIn(nation: str, war: str, user: User = Depends(get_current_user)):
         raise HTTPException(status_code=400, detail=str(e))
 
     return result
+
+@router.post("/joinwar/{war}")
+async def joinWarEndpoint(war: str, side: str = None, user: User = Depends(get_current_user)):
+    if user.nation is None:
+        raise HTTPException(status_code=400, detail="You do not belong to a nation.")
+
+    try:
+        warIdentifier = int(war)
+    except ValueError:
+        warIdentifier = war
+
+    try:
+        result = joinWar(gameData, user.nation, warIdentifier, side)
+
+        return {
+            "message": f"You have joined the {result['war'].name} war on the side of {result['leader']}!",
+            "war": {
+                "id": result["war"].id,
+                "name": result["war"].name,
+                "aggressors": result["war"].aggressors,
+                "defenders": result["war"].defenders
+            }
+        }
+
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
