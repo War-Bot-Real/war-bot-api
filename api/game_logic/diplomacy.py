@@ -1,3 +1,6 @@
+import datetime
+from zoneinfo import ZoneInfo
+
 from api.models import Nation
 from api.database import GameData
 from api.game_logic.messages.diplomacy import allianceNews, napNews, allianceAccept, allianceRequest, napAccept, napRequest, trustedMessage, enemyMessage, callInMessage, declareWarAllyMessage, declareWarMessage, declareWarNews
@@ -381,3 +384,87 @@ def joinWar(gameData, nation, warIdentifier, side=None):
         "side": side,
         "leader": war.aggressors[0] if side == "Aggressors" else war.defenders[0]
     }
+
+def createTruce(gameData, nation1, nation2, duration):
+    if duration <= 0:
+        return
+
+    expiry = gameData.gameTime() + duration
+
+    existing = [i for i in gameData.getInteractions("truce") if {i["from"], i["to"]} == {nation1, nation2}]
+
+    if existing:
+        expiry = max(
+            expiry,
+            *(i["details"]["expires"] for i in existing)
+        )
+
+        gameData.updateInteraction(existing[0]["id"], {
+            "details": {"expires": expiry}
+        })
+
+        for interaction in existing[1:]:
+            gameData.deleteInteraction(interaction["id"])
+    else:
+        gameData.createInteraction(nation1, nation2, "truce", {"expires": expiry})
+
+def cancelAlliance(gameData, nation, otherNation):
+    if otherNation.name not in nation.diplomacy["Allies"]:
+        raise ValueError(f"You do not have an alliance with {otherNation.name}.")
+
+    nation.diplomacy["Allies"].remove(otherNation.name)
+    otherNation.diplomacy["Allies"].remove(nation.name)
+
+    duration = diplomacyTypes["ally"].brokenPenalty
+
+    createTruce(gameData, nation.name, otherNation.name, duration)
+
+    gameData.updateNation(nation.name, {"diplomacy": nation.diplomacy})
+    gameData.updateNation(otherNation.name, {"diplomacy": otherNation.diplomacy})
+
+    return duration
+
+def cancelNAP(gameData, nation, otherNation):
+    if otherNation.name not in nation.diplomacy["Non-Aggression Pacts"]:
+        raise ValueError(f"You do not have a non-aggression pact with {otherNation.name}.")
+
+    nation.diplomacy["Non-Aggression Pacts"].remove(otherNation.name)
+    otherNation.diplomacy["Non-Aggression Pacts"].remove(nation.name)
+
+    duration = diplomacyTypes["nap"].brokenPenalty
+
+    createTruce(gameData, nation.name, otherNation.name, duration)
+
+    gameData.updateNation(nation.name, {"diplomacy": nation.diplomacy})
+    gameData.updateNation(otherNation.name, {"diplomacy": otherNation.diplomacy})
+
+    return duration
+
+def cancelTrusted(gameData, nation, otherNation):
+    if otherNation.name not in nation.diplomacy["Trusted"]:
+        raise ValueError(f"{otherNation.name} is not trusted.")
+
+    nation.diplomacy["Trusted"].remove(otherNation.name)
+
+    territories = [
+        t.name for t in gameData.getNationTerr(nation.name)
+    ]
+
+    hasForeignTroops = any(
+        unit.nation == otherNation.name and unit.location in territories
+        for unit in gameData.getUnits()
+    )
+
+    duration = diplomacyTypes["trusted"].brokenPenalty if hasForeignTroops else 0
+
+    # if duration > 0 and isMidnightTruce():
+    if duration > 0:
+        now = datetime.now(ZoneInfo("America/Toronto"))
+        duration += (now.replace(hour=8, minute=0, second=0, microsecond=0) - now).total_seconds()
+
+    if duration > 0:
+        createTruce(gameData, nation.name, otherNation.name, duration)
+
+    gameData.updateNation(nation.name, {"diplomacy": nation.diplomacy})
+
+    return duration
