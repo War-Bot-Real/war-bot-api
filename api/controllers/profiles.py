@@ -1,5 +1,4 @@
 from fastapi import APIRouter, HTTPException, Depends
-from pydantic import BaseModel
 import secrets
 import string
 from datetime import datetime, timedelta, timezone
@@ -106,6 +105,15 @@ def confirmDiscordLink(code: str, user: User = Depends(get_current_user)):
         "success": True,
         "message": "Discord account linked successfully"
     }
+
+@router.patch("/discord/link/skip")
+def skipLinkingAccount(user: User = Depends(get_current_user)):
+    if user.source != "website" or user.id is None:
+        raise HTTPException(status_code=401, detail="Website authentication required")
+      
+    supabase.table("players").update({"linking_skipped": True}).eq("id", user.id).execute()
+    return { "success": True }
+
 
 @router.patch("/username/{username}")
 def setUsername(username: str, user: User = Depends(get_current_user)):

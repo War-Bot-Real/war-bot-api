@@ -19,7 +19,7 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         if discord_id is None:
             return User(source="bot")
 
-        res = supabase.table("players").select("id, auth_user_id, discord_id, admin, username").eq("discord_id", discord_id).execute()
+        res = supabase.table("players").select("*").eq("discord_id", discord_id).execute()
         if not res.data:
             return User(source="bot", discord_id=discord_id)
     else:
@@ -31,7 +31,7 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         if not user or not user.user:
             raise HTTPException(status_code=401, detail="Invalid authentication")
 
-        res = supabase.table("players").select("id, auth_user_id, discord_id, admin, username").eq("auth_user_id", user.user.id).execute()
+        res = supabase.table("players").select("*").eq("auth_user_id", user.user.id).execute()
 
         if not res.data:
             raise HTTPException(status_code=404, detail="Player not found")
@@ -47,6 +47,7 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         discord_id=player["discord_id"],
         admin=player["admin"],
         username=player["username"],
+        linking_skipped=player["linking_skipped"],
         nation=nation,
         source=source,
     )

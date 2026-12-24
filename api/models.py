@@ -112,3 +112,4 @@ class User:
   username: str | None = None
   nation: Nation | None = None
   source: Literal["bot", "website"] = "website"
+  linking_skipped: bool = False
