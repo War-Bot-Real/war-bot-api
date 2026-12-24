@@ -33,19 +33,12 @@ def startDiscordLink(user: User = Depends(get_current_user)):
         "expires_at": expires_at.isoformat()
     }
     
-class DiscordLinkRequest(BaseModel):
-    code: str
-    discord_id: str    
-    
-@router.post("/discord/link/confirm")
-def confirmDiscordLink(request: DiscordLinkRequest, user: User = Depends(get_current_user)):
+@router.post("/discord/link/confirm/{code}")
+def confirmDiscordLink(code: str, user: User = Depends(get_current_user)):
     if user.source != "bot":
         raise HTTPException(status_code=403, detail="This endpoint can only be used by the Discord bot")
 
-    if user.discord_id != request.discord_id:
-        raise HTTPException(status_code=400, detail="Discord ID does not match the authenticated Discord user")
-
-    code = request.code.upper()
+    code = code.upper()
 
     res = supabase.table("discord_link_codes").select("code, player_id, expires_at").eq("code", code).execute()
     if not res.data:
@@ -72,7 +65,7 @@ def confirmDiscordLink(request: DiscordLinkRequest, user: User = Depends(get_cur
 
     if user.id is None:
         supabase.table("players").update({
-            "discord_id": request.discord_id
+            "discord_id": user.discord_id
         }).eq("id", web_player["id"]).execute()
 
     else:
