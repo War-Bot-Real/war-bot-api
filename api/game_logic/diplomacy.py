@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 from api.models import Nation
 from api.database import GameData
-from api.game_logic.messages.diplomacy import allianceNews, napNews, allianceAccept, allianceRequest, napAccept, napRequest, trustedMessage, enemyMessage, callInMessage, declareWarAllyMessage, declareWarMessage, declareWarNews
+from api.game_logic.messages.diplomacy import allianceNews, napNews, allianceAccept, allianceRequest, napAccept, napRequest, trustedMessage, enemyMessage, callInMessage, declareWarAllyMessage, declareWarMessage, declareWarNews, cancelEnemyMessage
 from api.game_logic.shared import formatTime
 
 wpDefaultTruce = 7200
@@ -446,14 +446,9 @@ def cancelTrusted(gameData, nation, otherNation):
 
     nation.diplomacy["Trusted"].remove(otherNation.name)
 
-    territories = [
-        t.name for t in gameData.getNationTerr(nation.name)
-    ]
+    territories = [t.name for t in gameData.getNationTerr(nation.name)]
 
-    hasForeignTroops = any(
-        unit.nation == otherNation.name and unit.location in territories
-        for unit in gameData.getUnits()
-    )
+    hasForeignTroops = any(unit.nation == otherNation.name and unit.location in territories for unit in gameData.getUnits())
 
     duration = diplomacyTypes["trusted"].brokenPenalty if hasForeignTroops else 0
 
@@ -468,3 +463,15 @@ def cancelTrusted(gameData, nation, otherNation):
     gameData.updateNation(nation.name, {"diplomacy": nation.diplomacy})
 
     return duration
+
+def cancelEnemy(gameData: GameData, nation: Nation, otherNation: Nation):
+    if otherNation.name not in nation.diplomacy["Enemies"]:
+        raise ValueError(f"{otherNation.name} is not an enemy.")
+    
+    nation.diplomacy["Enemies"].remove(otherNation.name)
+    gameData.updateNation(nation.name, {"diplomacy": nation.diplomacy})
+    gameData.createMessage(None, otherNation.name, "cancel enemy", cancelEnemyMessage(nation))
+    
+    return True
+    
+  

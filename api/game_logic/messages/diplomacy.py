@@ -24,6 +24,9 @@ def trustedMessage(nation: Nation):
 def enemyMessage(nation: Nation):
   return f"<f={nation.flag}> <b>{nation.name}</b> has declared you an enemy. This means if you try to enter their airspace, they will attempt to repel your forces."
 
+def cancelEnemyMessage(nation: Nation):
+  return f"<f={nation.flag}> <b>{nation.name}</b> has removed you as an enemy. This means you are free to enter their airspace."
+
 def declareWarMessage(nation, target):
   return f"Alert!\n<f={nation.flag}><b>{nation.name}</b> has declared war on <b>{target.name}</b>!"
 
