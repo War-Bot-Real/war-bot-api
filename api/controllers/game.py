@@ -9,7 +9,7 @@ from api.models import User, Nation, Territory
 from api.game_logic.income import collectIncome, calcRevByTerr, collectResources, getResourceFlow
 from api.game_logic.shop import buyItem
 from api.game_logic.military.management import deployUnit, getForces, mergeUnits, splitUnit, disbandUnit
-from api.game_logic.diplomacy import allyNation, declareWar, napNation, trustNation, makeEnemy, callInWar, joinWar
+from api.game_logic.diplomacy import allyNation, declareWar, napNation, trustNation, makeEnemy, callInWar, joinWar, cancelAlliance, cancelNAP, cancelTrusted
 from api.game_logic.top import top
 from api.game_logic.give import giveMoney, cedeTerritory
 from api.game_logic.military.attack import attack as executeAttack
@@ -885,3 +885,34 @@ async def joinWarEndpoint(war: str, side: str = None, user: User = Depends(get_c
 
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+@router.post("/cancel/alliance/{nation}")
+def cancelAllianceEndpoint(nation: str, user: User = Depends(get_current_user)):
+    myNation = checkNation(user)
+    try:
+        otherNation = gameData.getNation(nation)
+        result = cancelAlliance(gameData, myNation, otherNation)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"success": True, "result": result}
+
+@router.post("/cancel/nap/{nation}")
+def cancelNAPEndpoint(nation: str, user: User = Depends(get_current_user)):
+    myNation = checkNation(user)
+    try:
+        otherNation = gameData.getNation(nation)
+        result = cancelNAP(gameData, myNation, otherNation)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    return {"success": True, "result": result}
+
+@router.post("/cancel/trusted/{nation}")
+def cancelTrustedEndpoint(nation: str, user: User = Depends(get_current_user)):
+    myNation = checkNation(user)
+    try:
+        otherNation = gameData.getNation(nation)
+        result = cancelTrusted(gameData, myNation, otherNation)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    return {"success": True, "result": result}
